@@ -225,7 +225,7 @@ export async function startLanguageServer(language: string, byHand = false) {
 
 // ---- Start ----------------------------------------------------------------------------------------------------------------
 let markReady: () => void;
-const monacoReady = new Promise<void>((resolve) => { markReady = resolve; });
+export const monacoReady = new Promise<void>((resolve) => { markReady = resolve; });
 
 export async function openWorkspace(info: { id: string; name: string; path: string }) {
   set({ workspace: info });

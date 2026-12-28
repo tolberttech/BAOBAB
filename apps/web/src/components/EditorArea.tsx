@@ -5,7 +5,7 @@ import { post } from '../lib/api.ts';
 import { ask } from '../lib/grandpa.ts';
 import { t } from '../lib/i18n.ts';
 import { attempt, currentTab, openDialog, set, showGrandpa, state, useStudio, type Group, type Tab } from '../lib/store.ts';
-import { closeTab, compareWithDisk, getMonaco, modelOf, onReveal, openTab, saveFile, splitEditor, takeReveal, useDiskVersion, wsPath } from '../lib/workspace.ts';
+import { closeTab, compareWithDisk, getMonaco, modelOf, monacoReady, onReveal, openTab, saveFile, splitEditor, takeReveal, useDiskVersion, wsPath } from '../lib/workspace.ts';
 import { keysOf } from '../lib/commands.ts';
 import { IconButton } from './ui.tsx';
 
@@ -108,16 +108,19 @@ function Code({ path, active }: { path: string; active: boolean }) {
 }
 
 export function Diff({ before, after, path, inline }: { before: string; after: string; path: string; inline?: boolean }) {
-  const holder = useRef<HTMLDivElement>(null), { theme, fontSize } = useStudio();
+  const holder = useRef<HTMLDivElement>(null), { theme, fontSize } = useStudio(), [ready, setReady] = useState(false);
+  // Grandpa can ask about a change before the editor has loaded.
+  useEffect(() => { let here = true; void monacoReady.then(() => { if (here) setReady(true); }); return () => { here = false; }; }, []);
   useEffect(() => {
+    if (!ready) return;
     const monaco = getMonaco();
     // The file's name on a scheme of its own gives the right colours without being checked as a second copy of the file.
     const made = [before, after].map((text, i) => monaco.editor.createModel(text, undefined, monaco.Uri.from({ scheme: 'baobab-diff', path: `/${crypto.randomUUID()}/${i}/${path}` })));
     const e = monaco.editor.createDiffEditor(holder.current!, { theme: `baobab-${theme}`, readOnly: true, originalEditable: false, automaticLayout: true, fontSize: inline ? 12 : fontSize, fontFamily: '"JetBrains Mono Variable", monospace', renderSideBySide: !inline, useInlineViewWhenSpaceIsLimited: true, minimap: { enabled: false }, scrollBeyondLastLine: false, hideUnchangedRegions: { enabled: true }, renderOverviewRuler: false, ...(inline ? { lineNumbers: 'off' as const, folding: false, lineDecorationsWidth: 12 } : {}) });
     e.setModel({ original: made[0]!, modified: made[1]! });
     return () => { e.dispose(); for (const m of made) m.dispose(); };
-  }, [before, after]);
-  useEffect(() => { getMonaco().editor.setTheme(`baobab-${theme}`); }, [theme]);
+  }, [before, after, ready]);
+  useEffect(() => { if (ready) getMonaco().editor.setTheme(`baobab-${theme}`); }, [theme]);
   return <div className={inline ? 'diff inline' : 'diff'} ref={holder} />;
 }
 

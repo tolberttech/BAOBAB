@@ -2,7 +2,7 @@ import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/jetbrains-mono';
 import './styles.css';
 import { createRoot } from 'react-dom/client';
-import { App } from './App.tsx';
+import { App, SafetyNet } from './App.tsx';
 import { ApiError } from './lib/api.ts';
 import { listenForShortcuts } from './lib/commands.ts';
 import { t } from './lib/i18n.ts';
@@ -16,7 +16,7 @@ root.dataset.theme = state().theme;
 useStudio.subscribe((s, before) => { if (s.theme !== before.theme) root.dataset.theme = s.theme; });
 for (const name of ['side-width', 'grandpa-width', 'bottom-height']) { const v = Number(localStorage.getItem(`baobab-${name}`)); if (v) root.style.setProperty(`--${name}`, `${v}px`); }
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(<SafetyNet><App /></SafetyNet>);
 listenForShortcuts();
 // A link to another project, or a sign-in link, opened in a window that is already here.
 addEventListener('hashchange', () => location.reload());

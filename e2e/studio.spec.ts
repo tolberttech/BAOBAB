@@ -114,7 +114,7 @@ test('search, go to file, split, rename and delete', async ({ page, studio }) =>
   await page.getByRole('menuitem', { name: 'Rename or move' }).click();
   await page.getByLabel('New name').fill('docs/guide.md');
   await page.getByRole('button', { name: 'Rename' }).click();
-  await expect.poll(() => fs.readFile(path.join(p.path, 'docs/guide.md'), 'utf8')).toBe('# hi\n');
+  await expect.poll(() => fs.readFile(path.join(p.path, 'docs/guide.md'), 'utf8').catch(() => null)).toBe('# hi\n');
   await file(page, 'docs').click();
   await file(page, 'guide.md').focus();
   await page.keyboard.press('Delete');

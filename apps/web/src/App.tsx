@@ -1,8 +1,19 @@
+import { Component, type ReactNode } from 'react';
 import { useStudio } from './lib/store.ts';
 import { t } from './lib/i18n.ts';
 import { Dashboard } from './components/Dashboard.tsx';
 import { Dialogs } from './components/Dialogs.tsx';
 import { Workbench } from './components/Workbench.tsx';
+
+/** If a part of the interface fails, says so and offers a way back, instead of leaving an empty page. */
+export class SafetyNet extends Component<{ children: ReactNode }, { failed: string | null }> {
+  override state = { failed: null };
+  static getDerivedStateFromError(error: unknown) { return { failed: String(error) }; }
+  override render() {
+    if (this.state.failed === null) return this.props.children;
+    return <main className="gate"><h1>{t('Something went wrong on this page')}</h1><p>{t('Your text is kept in this browser.')}</p><p><code>{this.state.failed}</code></p><button type="button" className="primary" onClick={() => location.reload()}>{t('Reload')}</button></main>;
+  }
+}
 
 export function App() {
   const { app, signedOut, problem, workspace, toasts } = useStudio();

@@ -73,6 +73,11 @@ test('reviewing every edit shows the change first, and No means no', async ({ pa
   await page.keyboard.press('Enter');
   const ask = page.getByRole('alertdialog');
   await expect(ask).toContainText('let a = 2;');
+  // The question comes back after a reload, even when it is there before the editor has loaded.
+  await page.route(/monaco-.*\.js$/, async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });
+  await page.reload();
+  await expect(ask).toBeVisible();
+  await expect(ask).toContainText('let a = 2;');
   await ask.getByRole('button', { name: 'No' }).click();
   await expect(chat.getByText('I left it alone.')).toBeVisible();
   expect(await fs.readFile(path.join(p.path, 'a.js'), 'utf8')).toBe('let a = 1;\n');
