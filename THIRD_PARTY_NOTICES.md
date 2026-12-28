@@ -24,7 +24,12 @@ Baobab Studio is not built from VS Code or Code OSS, contains none of Microsoft'
 | @isaacs/nonrecursive-glob-match | 1.1.13 | BlueOak-1.0.0 |
 | @lukeed/ms | 2.0.2 | MIT |
 | @lydell/node-pty | 1.2.0-beta.19 | MIT |
+| @lydell/node-pty-darwin-arm64 | 1.2.0-beta.19 | MIT |
+| @lydell/node-pty-darwin-x64 | 1.2.0-beta.19 | MIT |
+| @lydell/node-pty-linux-arm64 | 1.2.0-beta.19 | MIT |
 | @lydell/node-pty-linux-x64 | 1.2.0-beta.19 | MIT |
+| @lydell/node-pty-win32-arm64 | 1.2.0-beta.19 | MIT |
+| @lydell/node-pty-win32-x64 | 1.2.0-beta.19 | MIT |
 | @opentelemetry/api | 1.10.0 | Apache-2.0 |
 | @pinojs/redact | 0.4.0 | MIT |
 | @stablelib/base64 | 1.0.1 | MIT |
