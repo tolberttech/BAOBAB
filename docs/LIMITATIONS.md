@@ -13,6 +13,7 @@
 
 - **AI services.** Grandpa AI, OpenAI, Claude, OpenRouter and Ollama are tested against stand-in servers that speak their formats. No key was available for a run against the real ones. The first real run may show differences.
 - **GitHub token features**: private repositories and the repository list. Importing a public repository was tested for real.
+- **macOS and Windows.** The server's tests run there automatically. The interface was tried only on Linux.
 - **Installation behind an HTTPS proxy.**
 - **Safari, Firefox and real phones.** Browser tests use Chromium, including a phone-sized window.
 

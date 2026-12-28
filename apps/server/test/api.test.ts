@@ -60,7 +60,8 @@ test('git: stage, commit, discard, branch, push and pull', async (t) => {
   assert.equal((await a.ok('GET', `${g}/original?path=b.txt&from=head`)).content, '');
   s = await a.ok('POST', `${g}/discard`, { paths: ['a.txt', 'b.txt'] });
   assert.equal(s.unstaged.length, 0);
-  assert.equal(await fs.readFile(path.join(p.path, 'a.txt'), 'utf8'), 'one\n');
+  // Git for Windows writes files with Windows line endings unless told otherwise.
+  assert.equal((await fs.readFile(path.join(p.path, 'a.txt'), 'utf8')).replace('\r\n', '\n'), 'one\n');
   await a.ok('POST', `${g}/checkout`, { name: 'feature/x', create: true });
   assert.deepEqual(await a.ok('GET', `${g}/branches`), ['feature/x', 'main']);
   assert.equal((await a.call('POST', `${g}/push`)).body.error.code, 'no_remote');

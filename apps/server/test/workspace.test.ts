@@ -43,7 +43,7 @@ test('saving refuses to overwrite a change made by another program', async (t) =
   await assert.rejects(files.write('a.txt', 'four', hash), { code: 'conflict' });
   await assert.rejects(files.write('a.txt', 'four', null), { code: 'conflict' });
   assert.equal(await fs.readFile(path.join(root, 'a.txt'), 'utf8'), 'three');
-  assert.equal((await fs.stat(path.join(root, 'a.txt'))).mode & 0o777, 0o755);
+  if (process.platform !== 'win32') assert.equal((await fs.stat(path.join(root, 'a.txt'))).mode & 0o777, 0o755);
   assert.deepEqual(await fs.readdir(root), ['a.txt'], 'no temporary files are left');
 });
 
