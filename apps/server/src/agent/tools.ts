@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from 'node:util';
 import type { ApprovalRequest, PlanStep, SpecialistRole } from '@baobab/protocol';
 import { z } from 'zod';
 import type { ToolSpec } from '../ai/types.ts';
@@ -119,7 +120,7 @@ export const TOOLS = {
     schema: z.object({ command: z.string().min(1), reason: z.string().describe('Why, in a few words for the person who approves it'), timeout_seconds: z.number().int().min(1).max(900).optional() }),
     async run({ command, timeout_seconds = 180 }, { files, signal, maxOutputChars }) {
       const result = await runCommand(command, { cwd: files.root, env: agentEnv(), timeoutMs: timeout_seconds * 1000, signal, maxChars: Math.min(maxOutputChars, 24_000) });
-      return `${result.timedOut ? `Stopped after ${timeout_seconds} seconds.` : `Exit code ${result.exitCode}.`}\n${result.output.trim() || '(no output)'}`;
+      return `${result.timedOut ? `Stopped after ${timeout_seconds} seconds.` : `Exit code ${result.exitCode}.`}\n${stripVTControlCharacters(result.output).trim() || '(no output)'}`;
     },
     preview: async ({ command, reason }) => ({ title: reason, command }),
   }),

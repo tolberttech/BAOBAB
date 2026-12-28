@@ -8,7 +8,8 @@ export function userEnv(): Record<string, string> {
 }
 /** The environment for commands the AI runs: also without anything that looks like a credential. */
 export function agentEnv(): Record<string, string> {
-  return { ...Object.fromEntries(Object.entries(userEnv()).filter(([name]) => !SECRET_NAME.test(name))), CI: '1', GIT_TERMINAL_PROMPT: '0' };
+  const { FORCE_COLOR: _, ...env } = Object.fromEntries(Object.entries(userEnv()).filter(([name]) => !SECRET_NAME.test(name)));
+  return { ...env, NO_COLOR: '1', CI: '1', GIT_TERMINAL_PROMPT: '0' };
 }
 
 /** Stops a process and everything it started. */

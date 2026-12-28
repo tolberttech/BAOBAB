@@ -13,7 +13,8 @@ import { Settings, openDb } from './db.ts';
 import { UserError } from './errors.ts';
 import { Github } from './github.ts';
 import { Preview, isLocalHost } from './preview.ts';
-import { Realtime } from './realtime.ts';
+import { connectLanguageServer, languageSupport } from './lsp.ts';
+import { Realtime, signIn } from './realtime.ts';
 import { Secrets } from './secrets.ts';
 import { Tasks, detectTasks } from './tasks.ts';
 import { TEMPLATES } from './templates.ts';
@@ -21,11 +22,12 @@ import { Terminals } from './terminal.ts';
 import { searchFiles } from './workspace/search.ts';
 import { Workspaces } from './workspaces.ts';
 
-const CSP = [
+const csp = (hosts: string[]) => [
   "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:",
-  "worker-src 'self' blob:", "connect-src 'self'", 'frame-src http://localhost:* http://127.0.0.1:*', "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
+  "worker-src 'self' blob:", "connect-src 'self'", ['frame-src http://localhost:* http://127.0.0.1:*', ...hosts.flatMap((h) => [`http://${h}:*`, `https://${h}:*`])].join(' '), "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
 ].join('; ');
 
+const SOCKET = /^\/api\/(live|workspaces\/[\w-]+\/lsp\/\w+)$/;
 const path = z.string().max(4096);
 const S = {
   open: z.object({ path: path.min(1) }),
@@ -62,7 +64,7 @@ export async function createApp(config: Config) {
   const settings = new Settings(db), secrets = new Secrets(db, config.dataDir), audit = new Audit(db);
   const github = new Github(secrets, config.githubApi), providers = new Providers(db, settings, secrets), workspaces = new Workspaces(db, config, github);
   const live = new Realtime((id) => workspaces.get(id).files.root);
-  const terminals = new Terminals((id, data) => live.send({ type: 'terminal-data', id, data }), (id, code) => live.send({ type: 'terminal-exit', id, code }));
+  const terminals = new Terminals((id, data, end) => live.send({ type: 'terminal-data', id, data, end }), (id, code) => live.send({ type: 'terminal-exit', id, code }));
   const tasks = new Tasks((workspaceId, run, chunk) => live.send({ type: 'task', workspaceId, run, ...(chunk ? { chunk } : {}) }));
   const agent = new AgentRunner(db, providers, audit, (conversationId, event) => live.send({ type: 'agent', conversationId, event }));
   const preview = new Preview(config.host, config.previewPort, config.allowedHosts);
@@ -75,12 +77,13 @@ export async function createApp(config: Config) {
   const isToken = (token: string) => crypto.timingSafeEqual(crypto.createHash('sha256').update(token).digest(), expected);
   const failures = new Map<string, { count: number; since: number }>();
 
+  const policy = csp(config.allowedHosts);
   app.addHook('onRequest', async (req, reply) => {
-    reply.headers({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': CSP, 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin' });
+    reply.headers({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': policy, 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin' });
     if (!isLocalHost(req.headers.host, config.allowedHosts)) throw new UserError('This address is not allowed. See BAOBAB_ALLOWED_HOSTS in the documentation.', 403, 'host');
     const { origin } = req.headers;
     if (origin && ![`http://${req.headers.host}`, `https://${req.headers.host}`, ...config.devOrigins].includes(origin)) throw new UserError('Requests from other websites are refused.', 403, 'origin');
-    if (!req.url.startsWith('/api/') || req.url === '/api/live') return; // the live socket signs in with its first message
+    if (!req.url.startsWith('/api/') || SOCKET.test(req.url)) return; // sockets sign in with their first message
     const now = Date.now(), failed = failures.get(req.ip);
     if (failed && now - failed.since < 60_000 && failed.count >= 20) throw new UserError('Too many failed sign-ins. Wait a minute.', 429, 'rate_limited');
     if (!isToken(/^Bearer (\S+)$/.exec(req.headers.authorization ?? '')?.[1] ?? '')) {
@@ -132,6 +135,8 @@ export async function createApp(config: Config) {
   });
   post(`${W}/search`, S.search, (req, b) => searchFiles(project(req).files.root, b));
 
+  get('/api/languages/:language', (req) => languageSupport(req.params.language!));
+
   // ---- Git ----------------------------------------------------------------------------------------------------------
   const gitPost = <T extends z.ZodType>(name: string, schema: T, work: (p: ReturnType<typeof project>, body: z.infer<T>) => Promise<unknown>) => post(`${W}/git/${name}`, schema, async (req, b) => { const p = project(req); await work(p, b); return p.git.status(); });
   get(`${W}/git`, (req) => project(req).git.status());
@@ -180,9 +185,12 @@ export async function createApp(config: Config) {
   get(`${C}/:c/original`, (req) => { agent.view(req.params.c!, req.params.id!); return { content: agent.checkpoints.original(req.params.c!, req.query.run ?? '', req.query.path ?? '') }; });
 
   // ---- Live connection and the web app ------------------------------------------------------------------------------
-  app.get('/api/live', { websocket: true }, (socket) => live.accept(socket, isToken, (m) => {
+  app.get('/api/live', { websocket: true }, (socket) => signIn(socket, isToken, () => live.add(socket, (m) => {
     if (m.type === 'terminal-input' && typeof m.data === 'string') terminals.input(m.id, m.data);
     else if (m.type === 'terminal-resize') terminals.resize(m.id, m.cols, m.rows);
+  })));
+  app.get(`${W}/lsp/:language`, { websocket: true }, (socket, req) => signIn(socket, isToken, () => {
+    try { const { id, language } = req.params as { id: string; language: string }; void connectLanguageServer(socket, language, workspaces.get(id).files.root); } catch { socket.close(4404); }
   }));
   if (fs.existsSync(config.webDir)) {
     await app.register(fastifyStatic, {

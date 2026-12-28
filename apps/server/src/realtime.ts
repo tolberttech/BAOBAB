@@ -4,6 +4,19 @@ import path from 'node:path';
 import type { WebSocket } from 'ws';
 import { ALWAYS_SKIP } from './workspace/walk.ts';
 
+/** Waits for a socket's first message, which must carry the token. The address never holds it, so logs do not either. */
+export function signIn(socket: WebSocket, isToken: (token: string) => boolean, onReady: () => void) {
+  const timer = setTimeout(() => socket.close(4401, 'Sign in first'), 5000);
+  socket.once('message', (data) => {
+    clearTimeout(timer);
+    let token: unknown;
+    try { const m = JSON.parse(String(data)) as ClientMessage; token = m.type === 'auth' ? m.token : null; } catch { /* refused below */ }
+    if (typeof token === 'string' && isToken(token)) onReady(); else socket.close(4401, 'Not signed in');
+  });
+  socket.on('close', () => clearTimeout(timer));
+  socket.on('error', () => socket.close());
+}
+
 interface Client { socket: WebSocket; watching: string | null }
 
 /** One WebSocket per window carries everything live: files, terminals, tasks and Grandpa. */
@@ -18,24 +31,16 @@ export class Realtime {
     for (const { socket } of this.clients) if (socket.readyState === socket.OPEN) socket.send(text);
   }
 
-  accept(socket: WebSocket, isToken: (token: string) => boolean, onMessage: (message: ClientMessage) => void) {
-    let client: Client | null = null;
-    const timer = setTimeout(() => { if (!client) socket.close(4401, 'Sign in first'); }, 5000);
+  add(socket: WebSocket, onMessage: (message: ClientMessage) => void) {
+    const client: Client = { socket, watching: null };
+    this.clients.add(client);
+    socket.send(JSON.stringify({ type: 'ready' } satisfies ServerMessage));
     socket.on('message', (data) => {
       let message: ClientMessage;
       try { message = JSON.parse(String(data)) as ClientMessage; } catch { return; }
-      if (!client) {
-        if (message.type !== 'auth' || typeof message.token !== 'string' || !isToken(message.token)) { socket.close(4401, 'Not signed in'); return; }
-        client = { socket, watching: null };
-        this.clients.add(client);
-        socket.send(JSON.stringify({ type: 'ready' } satisfies ServerMessage));
-        return;
-      }
-      if (message.type === 'watch') { client.watching = message.workspaceId; this.updateWatchers(); return; }
-      onMessage(message);
+      if (message.type === 'watch') { client.watching = message.workspaceId; this.updateWatchers(); } else onMessage(message);
     });
-    socket.on('close', () => { clearTimeout(timer); if (client) { this.clients.delete(client); this.updateWatchers(); } });
-    socket.on('error', () => socket.close());
+    socket.on('close', () => { this.clients.delete(client); this.updateWatchers(); });
   }
 
   private updateWatchers() {

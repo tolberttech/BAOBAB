@@ -1,0 +1,5 @@
+{
+  "name": "Baobab Studio", "short_name": "Baobab", "description": "Build. Create. Innovate.", "start_url": "/", "display": "standalone",
+  "background_color": "#060b18", "theme_color": "#060b18",
+  "icons": [{ "src": "/brand/icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "/brand/icon-512.webp", "sizes": "512x512", "type": "image/webp" }]
+}

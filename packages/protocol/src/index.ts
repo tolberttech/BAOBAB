@@ -21,6 +21,9 @@ export interface GithubRepo { fullName: string; url: string; private: boolean; d
 export interface TaskDef { id: string; label: string; command: string; kind: 'test' | 'build' | 'run' | 'lint' }
 export interface TaskRun { runId: string; taskId: string; label: string; command: string; status: 'running' | 'passed' | 'failed' | 'stopped'; exitCode: number | null; output: string }
 
+/** `server` is the language server that is ready to use; `install` says how to get one. Both null: colours only. */
+export interface LanguageSupport { server: string | null; install: string | null; startByHand: boolean }
+
 export type ProviderKind = 'openai' | 'anthropic';
 /** 'native': the API takes tool definitions. 'text': tools are described in the prompt and read from the reply. */
 export type ToolStyle = 'native' | 'text';
@@ -79,7 +82,8 @@ export interface AuditEntry { id: number; time: number; actor: string; action: s
 export type ServerMessage =
   | { type: 'ready' }
   | { type: 'fs'; workspaceId: string; paths: string[] }
-  | { type: 'terminal-data'; id: string; data: string }
+  /** `end` counts everything the terminal ever printed, so text that is also in a fetched buffer is not shown twice. */
+  | { type: 'terminal-data'; id: string; data: string; end: number }
   | { type: 'terminal-exit'; id: string; code: number }
   | { type: 'task'; workspaceId: string; run: Omit<TaskRun, 'output'>; chunk?: string }
   | { type: 'agent'; conversationId: string; event: AgentEvent };

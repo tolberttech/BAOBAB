@@ -10,28 +10,33 @@ const TYPES: Record<string, string> = {
 };
 
 /**
- * Serves one project folder as a static website, on its own port. The separate origin is a security boundary: code in
+ * Serves a project folder as a static website, on its own port. The separate origin is a security boundary: code in
  * the previewed page cannot read the IDE's sign-in token or call its API.
  */
 export class Preview {
-  private server: http.Server | null = null;
-  private root = '';
+  /** One server for each open project, so two windows can preview two projects. */
+  private readonly servers = new Map<string, Promise<http.Server>>();
   private readonly host: string;
   private readonly port: number;
   private readonly allowedHosts: string[];
   constructor(host: string, port: number, allowedHosts: string[]) { this.host = host; this.port = port; this.allowedHosts = allowedHosts; }
 
   async start(root: string): Promise<{ port: number }> {
-    this.root = root;
-    if (!this.server) {
-      const server = http.createServer((req, res) => { void this.serve(req, res); });
-      await new Promise<void>((resolve, reject) => { server.once('error', reject); server.listen(this.port, this.host, resolve); });
-      this.server = server;
+    let server = this.servers.get(root);
+    if (!server) {
+      // The first project gets the port from the settings. If it is taken, the system picks a free one.
+      server = this.listen(root, this.port).catch(() => this.listen(root, 0));
+      this.servers.set(root, server);
+      server.catch(() => this.servers.delete(root));
     }
-    return { port: (this.server.address() as { port: number }).port };
+    return { port: ((await server).address() as { port: number }).port };
+  }
+  private listen(root: string, port: number) {
+    const server = http.createServer((req, res) => { void this.serve(root, req, res); });
+    return new Promise<http.Server>((resolve, reject) => { server.once('error', reject); server.listen(port, this.host, () => resolve(server)); });
   }
 
-  private async serve(req: http.IncomingMessage, res: http.ServerResponse) {
+  private async serve(root: string, req: http.IncomingMessage, res: http.ServerResponse) {
     const fail = (status: number, text: string) => { res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }).end(text); };
     try {
       if (req.method !== 'GET' && req.method !== 'HEAD') { fail(405, 'Only GET is supported.'); return; }
@@ -39,14 +44,14 @@ export class Preview {
       const rel = decodeURIComponent(new URL(req.url ?? '/', 'http://preview').pathname).slice(1);
       // Hidden files (.env, .git …) are never part of a website.
       if (rel.split('/').some((part) => part.startsWith('.'))) { fail(404, 'Not found'); return; }
-      let file = await resolveInside(this.root, rel);
+      let file = await resolveInside(root, rel);
       if ((await fs.promises.stat(file)).isDirectory()) file = path.join(file, 'index.html');
       const stat = await fs.promises.stat(file);
       res.writeHead(200, { 'Content-Type': TYPES[path.extname(file).slice(1).toLowerCase()] ?? 'application/octet-stream', 'Content-Length': stat.size, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-site' });
       if (req.method === 'HEAD') res.end(); else fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
     } catch { fail(404, 'Not found'); }
   }
-  stop() { this.server?.closeAllConnections(); this.server?.close(); this.server = null; }
+  stop() { for (const server of this.servers.values()) void server.then((s) => { s.closeAllConnections(); s.close(); }, () => {}); this.servers.clear(); }
 }
 
 /** Refuses other host names, so a website cannot point its own domain at this computer (DNS rebinding). */

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { stripVTControlCharacters } from 'node:util';
 import { spawn, type ChildProcess } from 'node:child_process';
 import type { TaskDef, TaskRun } from '@baobab/protocol';
 import { UserError } from './errors.ts';
@@ -63,7 +64,7 @@ export class Tasks {
     const child = spawn(task.command, { shell: true, cwd: files.root, env: { ...userEnv(), FORCE_COLOR: '0' }, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
     const run: Live = { runId: crypto.randomUUID(), taskId, label: task.label, command: task.command, status: 'running', exitCode: null, output: '', workspaceId, child };
     this.runs.set(run.runId, run);
-    const out = (chunk: string) => { run.output = (run.output + chunk).slice(-KEEP); this.emit(workspaceId, this.view(run), chunk); };
+    const out = (raw: string) => { const chunk = stripVTControlCharacters(raw); run.output = (run.output + chunk).slice(-KEEP); this.emit(workspaceId, this.view(run), chunk); };
     child.stdout.setEncoding('utf8').on('data', out);
     child.stderr.setEncoding('utf8').on('data', out);
     child.on('error', (error) => out(`${error.message}\n`));
