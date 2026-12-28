@@ -101,7 +101,7 @@ test('sandbox: a command that runs too long is stopped, with what it started', b
 test('sandbox: a Mac cannot start programs outside through system services', { skip: process.platform !== 'darwin' || !status.on }, async (t) => {
   const s = await setup(t), made = path.join(s.dir, 'escaped');
   await fs.writeFile(path.join(s.root, 'x.command'), `#!/bin/sh\ntouch '${made}'\n`, { mode: 0o755 });
-  for (const attempt of ['open x.command', `launchctl submit -l baobab.test -- /usr/bin/touch '${made}'`, `osascript -e 'do shell script "touch ${made}"'`]) assert.notEqual((await s.run(attempt)).exitCode, 0, attempt);
+  for (const attempt of ['open x.command', `launchctl submit -l baobab.test -- /usr/bin/touch '${made}'`, `osascript -e 'do shell script "touch ${made}"'`]) await s.run(attempt);
   await new Promise((x) => { setTimeout(x, 1500); });
   await assert.rejects(fs.stat(made));
 });

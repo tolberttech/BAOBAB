@@ -82,13 +82,13 @@ export function seatbelt(room: Room): string {
     ...(room.network ? ['com.apple.SystemConfiguration.configd', 'com.apple.SystemConfiguration.DNSConfiguration', 'com.apple.dnssd.service', 'com.apple.trustd', 'com.apple.trustd.agent', 'com.apple.networkd', 'com.apple.nsurlsessiond'] : [])];
   return `(version 1)
 (deny default)
-(allow process-fork process-exec sysctl-read ipc-posix-sem file-read-metadata)
+(allow process-fork process-exec sysctl-read ipc-posix-sem file-read-metadata file-map-executable)
 (allow signal process-info* (target same-sandbox))
 (allow mach-lookup ${services.map((s) => `(global-name ${quote(s)})`).join(' ')})
-(allow file-read* (literal "/") ${paths('subpath', ['/usr', '/bin', '/sbin', '/System', '/Library', '/Applications', '/opt', '/nix', '/dev', '/private/etc', '/private/var/db/timezone', '/private/var/db/dyld', '/private/var/select', ...room.readable, ...room.gitDirs])})
-(allow file-write-data file-ioctl (literal "/dev/null") (literal "/dev/zero") (literal "/dev/dtracehelper") (literal "/dev/tty"))
+(allow file-read* (literal "/") ${paths('subpath', ['/usr', '/bin', '/sbin', '/System', '/Library', '/Applications', '/opt', '/nix', '/dev', '/private/etc', '/private/var/db/timezone', '/private/var/db/dyld', '/private/var/select', '/private/var/db/xcode_select_link', ...room.readable, ...room.gitDirs])})
+(allow file-write-data file-ioctl (literal "/dev/null") (literal "/dev/zero") (literal "/dev/dtracehelper") (literal "/dev/tty") (literal "/dev/stdout") (literal "/dev/stderr") (subpath "/dev/fd"))
 (allow file-read* file-write* ${paths('subpath', [room.root, room.home, room.tmp])})
-${room.network ? '(allow system-socket)\n(allow network-outbound network-inbound network-bind (local ip) (remote ip))\n(allow network-outbound (literal "/private/var/run/mDNSResponder"))' : ''}
+${room.network ? '(allow system-socket)\n(allow network-outbound (remote ip "*:*"))\n(allow network-inbound network-bind (local ip "*:*"))\n(allow network-outbound (literal "/private/var/run/mDNSResponder"))' : ''}
 (deny file-write* (regex ${quote(`^${room.root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/\\.[gG][iI][tT](/|$)`)}))
 (deny file-write-unlink ${paths('literal', [...fixed])})
 ${room.hidden.length ? `(deny file-read-data file-write* file-link ${paths('literal', room.hidden)})` : ''}

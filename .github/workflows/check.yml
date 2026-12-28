@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, ubuntu-24.04, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -20,10 +20,12 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - name: Allow the sandbox on Ubuntu, as docs/SECURITY.md describes
-        if: runner.os == 'Linux'
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq bubblewrap
+      - name: Allow the sandbox on Ubuntu 24.04, as docs/SECURITY.md describes
+        if: matrix.os == 'ubuntu-24.04'
         run: |
-          sudo apt-get update -q && sudo apt-get install -yq bubblewrap apparmor-profiles
+          sudo apt-get install -yq apparmor-profiles
           sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
           sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
       - run: npm run typecheck
@@ -31,6 +33,9 @@ jobs:
         timeout-minutes: 4
         env:
           BAOBAB_EXPECT_SANDBOX: ${{ runner.os != 'Windows' && '1' || '' }}
+      - name: What the Mac's sandbox refused
+        if: failure() && runner.os == 'macOS'
+        run: sudo log show --last 5m --style compact --predicate 'sender == "Sandbox"' | grep -oE 'Sandbox: .*deny.*' | sed -E 's/\([0-9]+\)//' | sort | uniq -c | sort -rn | head -80
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 20
