@@ -102,6 +102,8 @@ test('search, go to file, split, rename and delete', async ({ page, studio }) =>
   await expect(page.getByText('2 results in 2 files')).toBeVisible();
   await page.getByRole('button', { name: /needle again/ }).click();
   await expect(page.getByRole('tab', { name: 'beta.js' })).toBeVisible();
+  // Even when the list of files is slow to arrive.
+  await page.route('**/all-files', async (route) => { await new Promise((r) => setTimeout(r, 700)); await route.continue(); });
   await page.keyboard.press('ControlOrMeta+P');
   await page.getByRole('combobox', { name: 'Go to file or command' }).fill('alph');
   await page.keyboard.press('Enter');
