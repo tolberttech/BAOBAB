@@ -20,9 +20,17 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - name: Allow the sandbox on Ubuntu, as docs/SECURITY.md describes
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq bubblewrap apparmor-profiles
+          sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
+          sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
       - run: npm run typecheck
       - run: npm test
         timeout-minutes: 4
+        env:
+          BAOBAB_EXPECT_SANDBOX: ${{ runner.os != 'Windows' && '1' || '' }}
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 20

@@ -6,11 +6,12 @@ import type { Audit } from '../audit.ts';
 import { transaction, type Db } from '../db.ts';
 import { UserError, messageOf } from '../errors.ts';
 import type { Git } from '../git.ts';
+import type { Sandbox } from '../sandbox.ts';
 import type { Files } from '../workspace/files.ts';
 import { cleanRelative, isGitInternal, isSensitive } from '../workspace/paths.ts';
 import { Checkpoints } from './checkpoints.ts';
 import { compact, repair, sizeOf } from './history.ts';
-import { decide } from './policy.ts';
+import { accessOf, decide } from './policy.ts';
 import { GRANDPA_PROMPT, projectContext, specialistPrompt } from './prompts.ts';
 import { GRANDPA_TOOLS, SPECIALISTS, TOOLS, specs, type ToolContext, type ToolName } from './tools.ts';
 
@@ -33,14 +34,15 @@ export class AgentRunner {
   private readonly db: Db;
   private readonly providers: Providers;
   private readonly audit: Audit;
+  private readonly sandbox: Sandbox;
   private readonly working = new Set<Promise<void>>();
   private readonly emit: (conversationId: string, event: AgentEvent) => void;
   readonly checkpoints: Checkpoints;
   private readonly runs = new Map<string, Run>(); // by conversation
   private readonly remembered = new Map<string, Set<string>>(); // commands allowed for the rest of a conversation
 
-  constructor(db: Db, providers: Providers, audit: Audit, emit: (conversationId: string, event: AgentEvent) => void) {
-    this.db = db; this.providers = providers; this.audit = audit; this.emit = emit; this.checkpoints = new Checkpoints(db);
+  constructor(db: Db, providers: Providers, audit: Audit, sandbox: Sandbox, emit: (conversationId: string, event: AgentEvent) => void) {
+    this.db = db; this.providers = providers; this.audit = audit; this.sandbox = sandbox; this.emit = emit; this.checkpoints = new Checkpoints(db);
   }
 
   // ---- Conversations ------------------------------------------------------------------------------------------------
@@ -221,16 +223,18 @@ export class AgentRunner {
 
     try {
       const memory = this.remembered.get(run.conversationId) ?? new Set<string>();
-      const decision = decide(call.name, input, { mode: options.mode, autoApproveEdits: options.autoApproveEdits, rememberedCommands: memory });
+      const sandbox = call.name === 'run_command' && await this.sandbox.covers(project.files.root) ? this.sandbox : null;
+      const access = call.name === 'run_command' ? accessOf(input, Boolean(sandbox)) : undefined;
+      const decision = decide(call.name, input, { mode: options.mode, autoApproveEdits: options.autoApproveEdits, rememberedCommands: memory, sandbox: Boolean(sandbox) });
       if (decision.kind === 'deny') { record('denied by policy'); return answer(decision.reason, true); }
       if (decision.kind === 'ask') {
         const shown = (await tool.preview?.(input, project.files)) ?? { title: `${call.name} ${target}` };
-        const approved = await this.ask(run, { ...shown, id: crypto.randomUUID(), tool: call.name, reason: decision.reason, danger: decision.danger, canRemember: decision.canRemember }, agent);
+        const approved = await this.ask(run, { ...shown, ...(access ? { access } : {}), id: crypto.randomUUID(), tool: call.name, reason: decision.reason, danger: decision.danger, canRemember: decision.canRemember }, agent);
         if (!approved) { record('refused by person'); return answer('The person refused this. Do not try to do it another way.', true); }
         record('approved by person');
       }
-      const content = await tool.run(input, this.toolContext(run, controller.signal));
-      record('done');
+      const content = await tool.run(input, this.toolContext(run, controller.signal, sandbox));
+      record(access ? `done (${{ sandbox: 'in the sandbox', network: 'in the sandbox, with the internet', computer: 'without a sandbox' }[access]})` : 'done');
       return answer(content);
     } catch (error) {
       if (controller.signal.aborted) return answer('Stopped by the person.', true);
@@ -241,10 +245,10 @@ export class AgentRunner {
     }
   }
 
-  private toolContext(run: Run, signal: AbortSignal): ToolContext {
+  private toolContext(run: Run, signal: AbortSignal, sandbox: Sandbox | null): ToolContext {
     const { files, git } = run.project;
     return {
-      files, git, signal,
+      files, git, signal, sandbox,
       maxOutputChars: Math.floor(Math.min(30_000, run.config.contextChars / 4)),
       change: async (input, work) => {
         const path = cleanRelative(input);

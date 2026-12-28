@@ -15,6 +15,7 @@ import { Github } from './github.ts';
 import { Preview, isLocalHost } from './preview.ts';
 import { connectLanguageServer, languageSupport } from './lsp.ts';
 import { Realtime, signIn } from './realtime.ts';
+import { Sandbox } from './sandbox.ts';
 import { Secrets } from './secrets.ts';
 import { Tasks, detectTasks } from './tasks.ts';
 import { TEMPLATES } from './templates.ts';
@@ -66,7 +67,8 @@ export async function createApp(config: Config) {
   const live = new Realtime((id) => workspaces.get(id).files.root);
   const terminals = new Terminals((id, data, end) => live.send({ type: 'terminal-data', id, data, end }), (id, code) => live.send({ type: 'terminal-exit', id, code }));
   const tasks = new Tasks((workspaceId, run, chunk) => live.send({ type: 'task', workspaceId, run, ...(chunk ? { chunk } : {}) }));
-  const agent = new AgentRunner(db, providers, audit, (conversationId, event) => live.send({ type: 'agent', conversationId, event }));
+  const sandbox = await Sandbox.start({ dataDir: config.dataDir, folders: config.sandboxFolders, off: !config.sandbox });
+  const agent = new AgentRunner(db, providers, audit, sandbox, (conversationId, event) => live.send({ type: 'agent', conversationId, event }));
   const preview = new Preview(config.host, config.previewPort, config.allowedHosts);
 
   const app = Fastify({ bodyLimit: 12 * 1024 * 1024, forceCloseConnections: true });
@@ -112,13 +114,13 @@ export async function createApp(config: Config) {
   get('/api/state', async () => ({
     workspaces: await workspaces.list(), projectsDir: config.projectsDir, github: github.connected,
     templates: TEMPLATES.map(({ id, label, description }) => ({ id, label, description })),
-    presets: PRESETS.map(({ limits: _l, extraBody: _e, ...p }) => p), providers: providers.list(), ai: providers.ai,
+    presets: PRESETS.map(({ limits: _l, extraBody: _e, ...p }) => p), providers: providers.list(), ai: providers.ai, sandbox: sandbox.status,
   }));
   get('/api/folders', (req) => workspaces.browse(req.query.path));
   post('/api/workspaces/open', S.open, (_req, b) => workspaces.open(b.path));
   post('/api/workspaces/create', S.create, (_req, b) => workspaces.create(b.name, b.template));
   post('/api/workspaces/clone', S.clone, (_req, b) => workspaces.clone(b.url));
-  del(W, (req) => workspaces.forget(req.params.id!));
+  del(W, async (req) => { const { root } = project(req).files; workspaces.forget(req.params.id!); await sandbox.forget(root); });
 
   // ---- Files --------------------------------------------------------------------------------------------------------
   get(`${W}/files`, (req) => project(req).files.list(req.query.path ?? ''));

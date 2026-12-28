@@ -9,7 +9,7 @@ import { hideToolMarkup, parseToolText, renderCall, toPlainMessages } from '../s
 import { checkBranchName, checkCloneUrl, parseStatus } from '../src/git.ts';
 
 const tools = specs(GRANDPA_TOOLS);
-const agent = { mode: 'agent' as const, autoApproveEdits: true, rememberedCommands: new Set<string>() };
+const agent = { mode: 'agent' as const, autoApproveEdits: true, rememberedCommands: new Set<string>(), sandbox: false };
 
 test('policy: ask mode cannot change anything', () => {
   for (const [tool, input] of [['write_file', { path: 'a' }], ['edit_file', { path: 'a' }], ['delete_file', { path: 'a' }], ['run_command', { command: 'ls' }]] as const) assert.equal(decide(tool, input, { ...agent, mode: 'ask' }).kind, 'deny');
@@ -33,6 +33,16 @@ test('policy: a remembered command runs, but a dangerous one asks every time', (
     const d = decide('run_command', { command }, { ...agent, rememberedCommands: new Set([command]) });
     assert.ok(d.kind === 'ask' && d.danger && !d.canRemember, command);
   }
+});
+
+test('policy: a command allowed in the sandbox still asks before it leaves it', () => {
+  const boxed = { ...agent, sandbox: true, rememberedCommands: new Set(['npm test']) };
+  assert.equal(decide('run_command', { command: 'npm test' }, boxed).kind, 'allow');
+  for (const access of ['network', 'computer']) {
+    const d = decide('run_command', { command: 'npm test', access }, boxed);
+    assert.ok(d.kind === 'ask' && !d.canRemember && d.danger === (access === 'computer'), access);
+  }
+  assert.equal(decide('run_command', { command: 'npm test', access: 'computer' }, { ...boxed, sandbox: false }).kind, 'allow', 'without a sandbox there is nothing to leave');
 });
 
 test('an edit must match exactly once, and keeps Windows line endings', () => {

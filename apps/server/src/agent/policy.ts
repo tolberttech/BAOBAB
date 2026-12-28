@@ -3,6 +3,7 @@
  * but it cannot change the answer here.
  */
 import type { AgentMode } from '@baobab/protocol';
+import type { Access } from '../sandbox.ts';
 import { cleanRelative, isGitInternal, isSensitive } from '../workspace/paths.ts';
 
 export type Decision =
@@ -10,7 +11,10 @@ export type Decision =
   | { kind: 'ask'; reason: string; danger: boolean; canRemember: boolean }
   | { kind: 'deny'; reason: string };
 
-export interface PolicyContext { mode: AgentMode; autoApproveEdits: boolean; rememberedCommands: ReadonlySet<string> }
+export interface PolicyContext { mode: AgentMode; autoApproveEdits: boolean; rememberedCommands: ReadonlySet<string>; sandbox: boolean }
+
+/** Where a command would run. Without a sandbox there is only one answer. */
+export const accessOf = (input: Record<string, unknown>, sandbox: boolean): Access => (sandbox ? (input.access as Access | undefined) ?? 'sandbox' : 'computer');
 
 const DANGEROUS: [RegExp, string][] = [
   [/\brm\s+(-\w*\s+)*-\w*[rf]|\brmdir\b|\bdel\s+\/|\bshred\b|\bfind\b.*-delete/i, 'It deletes files.'],
@@ -34,8 +38,14 @@ export function decide(tool: string, input: Record<string, unknown>, context: Po
 
   if (tool === 'run_command') {
     const command = String(input.command).trim(), danger = dangerOf(command);
-    if (!danger && context.rememberedCommands.has(command)) return { kind: 'allow' };
-    return { kind: 'ask', reason: danger ?? 'Commands run on your computer with your permissions.', danger: Boolean(danger), canRemember: !danger };
+    const access = accessOf(input, context.sandbox);
+    // Leaving the sandbox, in part or whole, is asked every time: a command allowed inside it is not allowed outside.
+    const leaves = context.sandbox && access !== 'sandbox';
+    if (!danger && !leaves && context.rememberedCommands.has(command)) return { kind: 'allow' };
+    if (danger) return { kind: 'ask', reason: danger, danger: true, canRemember: false };
+    if (access === 'sandbox') return { kind: 'ask', reason: 'It can change any file in this project. Undo does not cover that.', danger: false, canRemember: true };
+    if (access === 'network') return { kind: 'ask', reason: 'It can download and send data, including this project’s files.', danger: false, canRemember: false };
+    return { kind: 'ask', reason: 'Commands run on your computer with your permissions.', danger: leaves, canRemember: !leaves };
   }
   if (typeof input.path === 'string') {
     const path = cleanRelative(input.path);

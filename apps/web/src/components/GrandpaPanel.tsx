@@ -1,5 +1,5 @@
 import type { ApprovalRequest, AuditEntry, FileChange, ToolCall, UsageSummary } from '@baobab/protocol';
-import { ArrowUp, Check, FileDiff, History, Paperclip, Plus, Square, Trash2, Undo2, X } from 'lucide-react';
+import { ArrowUp, Check, FileDiff, History, Paperclip, Plus, Shield, ShieldOff, Square, Trash2, Undo2, X } from 'lucide-react';
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, get } from '../lib/api.ts';
 import { answer, ask, deleteConversation, newConversation, openConversation, originalOf, setMode, setReview, stop, undo, useGrandpa, type Item } from '../lib/grandpa.ts';
@@ -103,6 +103,7 @@ function Approval({ request: r }: { request: ApprovalRequest }) {
       <p>{r.title}</p>
       {r.command && <pre tabIndex={0}>{r.command}</pre>}
       {r.before !== undefined && r.after !== undefined && <Diff before={r.before} after={r.after} path={r.path ?? 'file'} inline />}
+      {r.access && <p className="where">{r.access === 'computer' ? <ShieldOff size={16} aria-hidden /> : <Shield size={16} aria-hidden />}{{ sandbox: t('In the sandbox: only this project, no internet'), network: t('In the sandbox, with the internet: only this project’s files'), computer: t('No sandbox: it can reach everything your account can') }[r.access]}</p>}
       <p className="reason">{t(r.reason)}</p>
       {r.canRemember && <label className="check"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />{t('Do not ask again for exactly this command in this conversation')}</label>}
       <div className="actions"><button type="button" disabled={busy} onClick={() => reply(false)}>{t('No')}</button><button type="button" className={r.danger ? 'danger' : 'primary'} disabled={busy} onClick={() => reply(true)}>{t('Yes, allow it')}</button></div>

@@ -23,12 +23,15 @@ export function killTree(child: ChildProcess) {
 
 export interface CommandResult { output: string; exitCode: number | null; timedOut: boolean; truncated: boolean }
 
-/** Runs one shell command to its end, keeping the start and end of long output. */
-export function runCommand(command: string, options: { cwd: string; env: Record<string, string>; timeoutMs: number; signal?: AbortSignal; maxChars?: number }): Promise<CommandResult> {
+export interface RunOptions { cwd: string; env: Record<string, string>; timeoutMs: number; signal?: AbortSignal; maxChars?: number }
+
+/** Runs one shell command, or one program with its arguments, to its end. Keeps the start and end of long output. */
+export function runCommand(command: string | string[], options: RunOptions): Promise<CommandResult> {
   const max = options.maxChars ?? 24_000;
   return new Promise((resolve, reject) => {
     if (options.signal?.aborted) { reject(options.signal.reason); return; }
-    const child = spawn(command, { shell: true, cwd: options.cwd, env: options.env, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
+    const [file, args, shell] = typeof command === 'string' ? [command, [], true] : [command[0]!, command.slice(1), false];
+    const child = spawn(file, args, { shell, cwd: options.cwd, env: options.env, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
     let head = '', tail = '', truncated = false, timedOut = false;
     const add = (chunk: string) => {
       const room = max / 2 - head.length;

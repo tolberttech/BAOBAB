@@ -1,5 +1,5 @@
 import { t } from './i18n.ts';
-import type { AiSettings, ProviderConfig, ProviderPreset, WorkspaceInfo } from '@baobab/protocol';
+import type { AiSettings, ProviderConfig, ProviderPreset, SandboxStatus, WorkspaceInfo } from '@baobab/protocol';
 
 const TOKEN = 'baobab-token';
 // The token arrives after the #, which browsers never send to a server, and is taken out of the address at once.
@@ -29,5 +29,5 @@ export const query = (params: Record<string, string>) => `?${new URLSearchParams
 export interface AppState {
   workspaces: (WorkspaceInfo & { missing: boolean })[]; projectsDir: string; github: boolean;
   templates: { id: string; label: string; description: string }[]; presets: (ProviderPreset & { maxOutputTokens: number; contextChars: number })[];
-  providers: ProviderConfig[]; ai: AiSettings;
+  providers: ProviderConfig[]; ai: AiSettings; sandbox: SandboxStatus;
 }

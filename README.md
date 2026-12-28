@@ -14,7 +14,7 @@ A development environment with a coding agent built in. It runs on your own comp
 - **Languages**: real errors, completion and go to definition for TypeScript, JavaScript, JSON, HTML and CSS. Python, Go, Rust, C/C++, PHP, Java, C#, Kotlin, Dart and Swift connect to their language server when it is installed. [What has been tested](docs/LIMITATIONS.md#languages)
 - **Terminal, tasks and website preview**, with a phone and tablet size.
 - **Git**: history, staging, diffs, branches, pull and push.
-- **Grandpa**: answers questions about your project, plans, edits files, runs commands and tests, and hands work to specialists. He asks before every command, shows every change, and can undo his edits.
+- **Grandpa**: answers questions about your project, plans, edits files, runs commands and tests, and hands work to specialists. He asks before every command, runs it in a sandbox on Linux and macOS, shows every change, and can undo his edits.
 - **Any AI service**: Grandpa AI, OpenAI, Claude, OpenRouter, a free local model with Ollama, or any OpenAI-compatible address. You see the tokens used and can set a daily limit.
 - **English, French and Portuguese**, dark and light, desktop and phone.
 
@@ -22,7 +22,7 @@ Cloud hosting, accounts, payments, extensions and community features are **not b
 
 ## Install
 
-You need [Node.js](https://nodejs.org) 22.18 or newer, and Git.
+You need [Node.js](https://nodejs.org) 22.18 or newer, and Git. On Linux, also install [bubblewrap](docs/SECURITY.md#the-sandbox) so that Grandpa's commands run in a sandbox.
 
 ```sh
 git clone https://github.com/tolberttech/BAOBAB.git

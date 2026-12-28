@@ -5,12 +5,15 @@ import type { ToolSpec } from '../ai/types.ts';
 import { UserError } from '../errors.ts';
 import type { Git } from '../git.ts';
 import { agentEnv, runCommand } from '../process.ts';
+import type { Sandbox } from '../sandbox.ts';
 import type { Files } from '../workspace/files.ts';
 import { cleanRelative } from '../workspace/paths.ts';
 import { searchFiles } from '../workspace/search.ts';
 
 export interface ToolContext {
   files: Files; git: Git; signal: AbortSignal; maxOutputChars: number;
+  /** The sandbox, when this project can use it. */
+  sandbox: Sandbox | null;
   /** Runs a file change with a checkpoint on both sides. */
   change: (path: string, work: () => Promise<unknown>) => Promise<void>;
   setPlan: (steps: PlanStep[]) => void;
@@ -116,11 +119,16 @@ export const TOOLS = {
     preview: async ({ path: file }, files) => ({ title: `Delete ${file}`, path: file, before: (await files.readRaw(file))?.toString('utf8') ?? '', after: '' }),
   }),
   run_command: tool({
-    description: 'Run a shell command in the project folder and wait for it to end: install, build, test. Not for servers that keep running.',
-    schema: z.object({ command: z.string().min(1), reason: z.string().describe('Why, in a few words for the person who approves it'), timeout_seconds: z.number().int().min(1).max(900).optional() }),
-    async run({ command, timeout_seconds = 180 }, { files, signal, maxOutputChars }) {
-      const result = await runCommand(command, { cwd: files.root, env: agentEnv(), timeoutMs: timeout_seconds * 1000, signal, maxChars: Math.min(maxOutputChars, 24_000) });
-      return `${result.timedOut ? `Stopped after ${timeout_seconds} seconds.` : `Exit code ${result.exitCode}.`}\n${stripVTControlCharacters(result.output).trim() || '(no output)'}`;
+    description: 'Run a shell command in the project folder and wait for it to end: install, build, test. Not for servers that keep running. Commands usually run in a sandbox: only the project can be changed, .git is read only, files that may hold keys look empty or cannot be read, and there is no internet.',
+    schema: z.object({ command: z.string().min(1), reason: z.string().describe('Why, in a few words for the person who approves it'),
+      access: z.enum(['network', 'computer']).optional().describe('Leave out for the sandbox. network: also needs the internet, such as installing packages. computer: cannot work in the sandbox at all, such as git commit. The person is asked each time, so use the least that works'),
+      timeout_seconds: z.number().int().min(1).max(900).optional() }),
+    async run({ command, access, timeout_seconds = 180 }, { files, sandbox, signal, maxOutputChars }) {
+      const options = { cwd: files.root, timeoutMs: timeout_seconds * 1000, signal, maxChars: Math.min(maxOutputChars, 24_000) };
+      const boxed = sandbox && access !== 'computer' ? await sandbox.run(command, options, access === 'network') : null;
+      const result = boxed ?? await runCommand(command, { ...options, env: agentEnv() });
+      const note = boxed && boxed.exitCode !== 0 ? `\n(This ran in the sandbox${access === 'network' ? ' with the internet' : ', without the internet'}${boxed.hidden.length ? `. Hidden from it: ${boxed.hidden.slice(0, 10).join(', ')}` : ''}. If that is why it failed, call again with "access".)` : '';
+      return `${result.timedOut ? `Stopped after ${timeout_seconds} seconds.` : `Exit code ${result.exitCode}.`}\n${stripVTControlCharacters(result.output).trim() || '(no output)'}${note}`;
     },
     preview: async ({ command, reason }) => ({ title: reason, command }),
   }),

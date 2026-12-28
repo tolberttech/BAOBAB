@@ -25,13 +25,21 @@ export function Settings({ section }: { section: Section }) {
 }
 
 function General() {
-  const { theme, fontSize, docs } = useStudio();
+  const { theme, fontSize, docs, app } = useStudio(), box = app!.sandbox;
   const language = (id: string) => { if (Object.values(docs).some((d) => d.dirty)) toast(t('Save your files first. Changing the language reloads the page.'), true); else setLocale(id); };
   return (
     <div className="stack">
       <label className="field">{t('Language')}<select value={locale} onChange={(e) => language(e.target.value)}>{LOCALES.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
       <label className="field">{t('Colours')}<select value={theme} onChange={(e) => setTheme(e.target.value as 'dark' | 'light')}><option value="dark">{t('Dark')}</option><option value="light">{t('Light')}</option></select></label>
       <label className="field">{t('Size of code')}<input type="number" min={10} max={28} value={fontSize} onChange={(e) => { const v = Number(e.target.value); if (v >= 10 && v <= 28) { set({ fontSize: v }); remember('font-size', v); } }} /></label>
+      <section className="stack"><h3>{t('Sandbox for Grandpa’s commands')}</h3>
+        <p>{box.on ? t('On. Commands can change only the project they run in. They cannot see your other files, and use the internet only when you allow it.')
+          : box.problem === 'unsupported' ? t('This system has none that Baobab Studio can use. Commands run with your permissions, after you allow them. On Windows, running Baobab Studio inside WSL gives you one.')
+          : box.problem === 'missing' ? t('Off, because bubblewrap is not installed. Install it with your system’s package manager and start Baobab Studio again. Until then, commands run with your permissions, after you allow them.')
+          : box.problem === 'off' ? t('Switched off by BAOBAB_SANDBOX. Commands run with your permissions, after you allow them.')
+          : t('Off, because this system refused to start it. The security guide says what to do. Until then, commands run with your permissions, after you allow them.')}</p>
+        {box.detail && <pre>{box.detail}</pre>}
+      </section>
     </div>
   );
 }

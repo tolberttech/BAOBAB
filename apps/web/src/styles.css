@@ -232,6 +232,7 @@ mark { background: color-mix(in srgb, var(--gold) 35%, transparent); color: inhe
 .made [data-undone=true] span { text-decoration: line-through; color: var(--soft); }
 .approval { border: 1px solid var(--gold); border-radius: 10px; padding: 14px; display: grid; gap: 10px; background: var(--raised); min-width: 0; }
 .approval.danger { border-color: var(--red); } .approval pre { margin: 0; }
+.approval .where { display: flex; align-items: center; gap: 8px; font-size: 13px; } .approval .where svg { flex: none; }
 .approval .reason { font-size: 13px; color: var(--soft); } .approval.danger .reason { color: var(--red); }
 .diff.inline { height: 220px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .meter { font-size: 12px; font-variant-numeric: tabular-nums; }

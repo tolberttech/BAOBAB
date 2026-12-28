@@ -56,9 +56,16 @@ export interface Conversation { id: string; workspaceId: string; title: string; 
 
 export interface ApprovalRequest {
   id: string; tool: string; title: string; reason: string; danger: boolean;
+  /** For commands: in the sandbox, in it with the internet, or outside it. */
+  access?: 'sandbox' | 'network' | 'computer';
   command?: string; path?: string; before?: string; after?: string;
   /** Offered only for commands that are not flagged as dangerous. */
   canRemember: boolean;
+}
+export interface SandboxStatus {
+  on: boolean; kind: 'bubblewrap' | 'seatbelt' | null;
+  /** Why it is not on: no sandbox for this system, not installed, refused by the system, or switched off. */
+  problem: 'unsupported' | 'missing' | 'blocked' | 'off' | null; detail?: string;
 }
 export interface FileChange { runId: string; path: string; kind: 'created' | 'modified' | 'deleted'; undone: boolean }
 export type RunStatus = 'done' | 'stopped' | 'error' | 'step-limit' | 'token-limit';

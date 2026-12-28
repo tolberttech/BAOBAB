@@ -8,7 +8,9 @@ import { cleanRelative } from './workspace/paths.ts';
 interface RunOptions { cwd: string; env?: Record<string, string>; timeoutMs?: number; okCodes?: number[] }
 
 // A project's own .git/config could name a program for git to run. These switch off the ones used by read operations.
-const SAFE = ['-c', 'core.fsmonitor=false', '-c', 'core.quotepath=false'];
+const SAFE = ['-c', 'core.fsmonitor=false', '-c', 'core.quotepath=false',
+  // Without this, a project folder that looks like a bare repository would have its own config obeyed.
+  '-c', 'safe.bareRepository=explicit'];
 
 export function git(args: string[], { cwd, env = {}, timeoutMs = 30_000, okCodes = [0] }: RunOptions): Promise<string> {
   return new Promise((resolve, reject) => {

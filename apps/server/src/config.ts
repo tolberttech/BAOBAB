@@ -10,6 +10,8 @@ export interface Config {
   devOrigins: string[];
   /** Host names besides localhost that may be used to reach the server. */
   allowedHosts: string[];
+  /** Commands from the AI run in a sandbox where the system has one. These folders are readable in it, besides the usual ones. */
+  sandbox: boolean; sandboxFolders: string[];
 }
 
 const expand = (p: string) => path.resolve(p.replace(/^~(?=$|[\\/])/, os.homedir()));
@@ -38,6 +40,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
     githubApi: 'https://api.github.com',
     devOrigins: (env.BAOBAB_DEV_ORIGINS || '').split(',').filter(Boolean),
     allowedHosts: (env.BAOBAB_ALLOWED_HOSTS || '').toLowerCase().split(',').filter(Boolean),
+    sandbox: env.BAOBAB_SANDBOX !== 'off',
+    sandboxFolders: (env.BAOBAB_SANDBOX_FOLDERS || '').split(',').filter(Boolean).map(expand),
     ...overrides,
     dataDir,
   };

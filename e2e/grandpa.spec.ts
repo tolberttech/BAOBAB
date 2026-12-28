@@ -38,7 +38,8 @@ test('an idea becomes a project: plan, files, an approved command, a diff and un
 
   const ask = page.getByRole('alertdialog', { name: 'Grandpa asks for permission' });
   await expect(ask).toContainText('node -e "console.log(6*7)"');
-  await expect(ask).toContainText('Commands run on your computer with your permissions.');
+  const { sandbox } = await studio.ok('GET', '/api/state');
+  await expect(ask).toContainText(sandbox.on ? 'In the sandbox: only this project, no internet' : 'No sandbox'); // it must say which
   await ask.getByRole('button', { name: 'Yes, allow it' }).click();
   await expect(page.getByText('The page is ready.')).toBeVisible();
   await expect(page.locator('.plan li[data-state=done]')).toHaveCount(2);

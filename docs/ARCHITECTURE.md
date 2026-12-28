@@ -61,6 +61,8 @@ Specialists (architect, developer, debugger, tester, security, documentation) ar
 
 Long conversations are shortened when they outgrow the size set for the provider. The person's own messages stay on screen.
 
+Commands run through `apps/server/src/sandbox.ts`. At start it runs a trial command, so "on" means that it worked, not that a program was found. If a project cannot be boxed in, the policy knows before it asks, and the person sees "No sandbox". A sandboxed command never falls back to running without one.
+
 ## Adding things
 
 **An AI service that speaks OpenAI's format:** add an entry to `ai/presets.ts`. **Another format:** write an adapter with `complete` and `models` (see `ai/types.ts`), and test it against a stand-in server like those in `apps/server/test`.

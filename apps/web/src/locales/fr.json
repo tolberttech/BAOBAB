@@ -364,5 +364,16 @@
  "Tolbert Innovation Hub’s own service.": "Le service de Tolbert Innovation Hub.",
  "Many models behind one key, some of them free.": "De nombreux modèles avec une seule clé, certains gratuits.",
  "Free and works offline once a model is downloaded. Needs a capable computer.": "Gratuit et fonctionne hors ligne une fois un modèle téléchargé. Demande un ordinateur puissant.",
- "Something went wrong on this page": "Un problème est survenu sur cette page"
+ "Something went wrong on this page": "Un problème est survenu sur cette page",
+ "In the sandbox: only this project, no internet": "Dans le bac à sable : ce projet seulement, sans internet",
+ "In the sandbox, with the internet: only this project’s files": "Dans le bac à sable, avec internet : les fichiers de ce projet seulement",
+ "No sandbox: it can reach everything your account can": "Sans bac à sable : elle peut atteindre tout ce que votre compte peut atteindre",
+ "Sandbox for Grandpa’s commands": "Bac à sable pour les commandes de Grandpa",
+ "On. Commands can change only the project they run in. They cannot see your other files, and use the internet only when you allow it.": "Activé. Les commandes ne peuvent modifier que leur projet. Elles ne voient pas vos autres fichiers et n’utilisent internet que si vous l’autorisez.",
+ "This system has none that Baobab Studio can use. Commands run with your permissions, after you allow them. On Windows, running Baobab Studio inside WSL gives you one.": "Ce système n’en a pas que Baobab Studio puisse utiliser. Les commandes s’exécutent avec vos droits, après votre accord. Sous Windows, lancer Baobab Studio dans WSL vous en donne un.",
+ "Off, because bubblewrap is not installed. Install it with your system’s package manager and start Baobab Studio again. Until then, commands run with your permissions, after you allow them.": "Désactivé, car bubblewrap n’est pas installé. Installez-le avec le gestionnaire de paquets de votre système et redémarrez Baobab Studio. D’ici là, les commandes s’exécutent avec vos droits, après votre accord.",
+ "Switched off by BAOBAB_SANDBOX. Commands run with your permissions, after you allow them.": "Désactivé par BAOBAB_SANDBOX. Les commandes s’exécutent avec vos droits, après votre accord.",
+ "Off, because this system refused to start it. The security guide says what to do. Until then, commands run with your permissions, after you allow them.": "Désactivé, car ce système a refusé de le démarrer. Le guide de sécurité explique quoi faire. D’ici là, les commandes s’exécutent avec vos droits, après votre accord.",
+ "It can change any file in this project. Undo does not cover that.": "Elle peut modifier n’importe quel fichier de ce projet. L’annulation ne couvre pas cela.",
+ "It can download and send data, including this project’s files.": "Elle peut télécharger et envoyer des données, y compris les fichiers de ce projet."
 }

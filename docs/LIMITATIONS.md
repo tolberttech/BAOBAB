@@ -32,7 +32,9 @@
 
 ## Grandpa
 
-- Commands he runs are not in a sandbox. See [security](SECURITY.md#what-this-does-not-protect-against).
+- On Windows his commands run without a sandbox. See [security](SECURITY.md#the-sandbox).
+- In the sandbox, packages are downloaded again for each project, because a shared cache would let one project change another. On a costly connection, run the first install yourself in the terminal.
+- On macOS a sandboxed command cannot open a local port without the internet permission, so tests that start a server need it.
 - Undo covers his file edits, not the effects of commands.
 - Specialists work one after another.
 - He cannot search the web or see pictures.

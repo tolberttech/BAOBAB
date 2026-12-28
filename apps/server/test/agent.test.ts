@@ -53,6 +53,7 @@ test('Grandpa plans, edits, runs an approved command, finishes, and everything c
 
   const audit = await s.a.ok('GET', `${s.w}/audit`);
   assert.ok(audit.some((e: any) => e.action === 'run_command' && e.outcome === 'approved by person'));
+  assert.ok(audit.some((e: any) => e.action === 'run_command' && /^done \((in the|without a) sandbox\)$/.test(e.outcome)), 'the list says where it ran');
   const usage = await s.a.ok('GET', '/api/usage');
   assert.deepEqual([usage.rows[0].requests, usage.todayTokens], [4, 480]);
   assert.ok(Math.abs(usage.rows[0].costUsd - (400 * 1 + 80 * 10) / 1e6) < 1e-9);
