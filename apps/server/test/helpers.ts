@@ -8,9 +8,18 @@ import WebSocket from 'ws';
 import { createApp } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
 
+const stacks = new WeakMap<TestContext, (() => unknown)[]>();
+/** Cleans up in reverse order, so a folder is deleted after the server that uses it has stopped. */
+export function cleanUp(t: TestContext, work: () => unknown) {
+  const stack = stacks.get(t);
+  if (stack) { stack.push(work); return; }
+  const mine = [work];
+  stacks.set(t, mine);
+  t.after(async () => { for (const f of mine.reverse()) await f(); });
+}
 export async function tempDir(t: TestContext) {
   const dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'baobab-test-')));
-  t.after(() => fs.rm(dir, { recursive: true, force: true, maxRetries: 5 }));
+  cleanUp(t, () => fs.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
   return dir;
 }
 
@@ -19,7 +28,7 @@ export async function startApp(t: TestContext) {
   const config = loadConfig({}, { dataDir: path.join(dir, 'data'), projectsDir: path.join(dir, 'projects'), port: 0, previewPort: 0 });
   const app = await createApp(config);
   const url = await app.listen({ host: '127.0.0.1', port: 0 });
-  t.after(() => app.close());
+  cleanUp(t, () => app.close());
   const call = async (method: string, route: string, body?: unknown, headers: Record<string, string> = {}) => {
     const res = await fetch(url + route, { method, headers: { Authorization: `Bearer ${config.token}`, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
     return { status: res.status, body: (await res.json()) as any };
@@ -41,7 +50,7 @@ export type TestApp = Awaited<ReturnType<typeof startApp>>;
 
 export async function liveSocket(t: TestContext, { url, config }: TestApp) {
   const socket = new WebSocket(`${url.replace('http', 'ws')}/api/live`);
-  t.after(() => socket.terminate());
+  cleanUp(t, () => socket.terminate());
   const seen: ServerMessage[] = [];
   let wake = () => {};
   socket.on('message', (d) => { seen.push(JSON.parse(String(d))); wake(); });
@@ -86,7 +95,7 @@ export async function fakeOpenAi(t: TestContext, replies: (Reply | ((body: any) 
     res.end('data: [DONE]\n\n');
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-  t.after(() => { server.closeAllConnections(); server.close(); });
+  cleanUp(t, () => { server.closeAllConnections(); server.close(); });
   return { url: `http://127.0.0.1:${(server.address() as { port: number }).port}/v1`, requests };
 }
 

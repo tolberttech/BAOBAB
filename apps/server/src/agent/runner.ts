@@ -33,6 +33,7 @@ export class AgentRunner {
   private readonly db: Db;
   private readonly providers: Providers;
   private readonly audit: Audit;
+  private readonly working = new Set<Promise<void>>();
   private readonly emit: (conversationId: string, event: AgentEvent) => void;
   readonly checkpoints: Checkpoints;
   private readonly runs = new Map<string, Run>(); // by conversation
@@ -109,7 +110,8 @@ export class AgentRunner {
       this.emit(conversationId, { type: 'run-start', runId: run.id });
       this.emit(conversationId, { type: 'message', message });
     } catch (error) { this.runs.delete(conversationId); throw error; }
-    void this.execute(run);
+    const work = this.execute(run).finally(() => this.working.delete(work));
+    this.working.add(work);
     return { runId: run.id };
   }
 
@@ -291,7 +293,11 @@ export class AgentRunner {
     this.emit(conversationId, { type: 'approval-resolved', id: approvalId, approved });
   }
   stop(conversationId: string, workspaceId: string) { this.row(conversationId, workspaceId); this.runs.get(conversationId)?.controller.abort(new Error('Stopped by the person.')); }
-  stopAll() { for (const run of this.runs.values()) run.controller.abort(new Error('Baobab Studio is closing.')); }
+  /** Stops everything and waits, for a moment, until it is written down. */
+  async stopAll() {
+    for (const run of this.runs.values()) run.controller.abort(new Error('Baobab Studio is closing.'));
+    await Promise.race([Promise.allSettled(this.working), new Promise((resolve) => { setTimeout(resolve, 5000).unref(); })]);
+  }
 
   async undo(project: Project, conversationId: string, changes: { runId: string; path: string }[], force: boolean) {
     this.row(conversationId, project.info.id);

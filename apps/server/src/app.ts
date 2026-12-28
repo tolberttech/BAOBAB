@@ -200,6 +200,6 @@ export async function createApp(config: Config) {
     });
   }
 
-  app.addHook('onClose', async () => { agent.stopAll(); terminals.closeAll(); tasks.stopAll(); preview.stop(); live.close(); });
+  app.addHook('onClose', async () => { terminals.closeAll(); tasks.stopAll(); preview.stop(); await agent.stopAll(); live.close(); db.close(); });
   return app;
 }
