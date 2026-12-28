@@ -59,7 +59,7 @@ function Builder({ ready }: { ready: boolean }) {
           {error && <p className="error" role="alert">{error}</p>}
         </form>
       </div>
-      <img src="/brand/tree.webp" alt="" width="1240" height="560" />
+      <img src="/brand/tree.webp" alt="" width="1240" height="536" />
     </section>
   );
 }

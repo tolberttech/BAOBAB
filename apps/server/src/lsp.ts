@@ -96,6 +96,10 @@ export async function connectLanguageServer(socket: WebSocket, language: string,
     if (m.method === 'initialize') {
       const uri = pathToFileURL(root).href;
       m.params = { ...m.params, processId: process.pid, rootUri: uri, rootPath: root, workspaceFolders: [{ uri, name: path.basename(root) }] };
+      // The editor says it can be told to ask for errors again, but it cannot, and some servers stop when that fails.
+      // Without these two, servers send errors by themselves.
+      delete m.params.capabilities?.textDocument?.diagnostic;
+      delete m.params.capabilities?.workspace?.diagnostics;
     }
     const uri: unknown = m.params?.textDocument?.uri;
     if (typeof uri === 'string') {
@@ -113,6 +117,7 @@ export async function connectLanguageServer(socket: WebSocket, language: string,
     try { m = JSON.parse(text) as Rpc; } catch { return; }
     if (m.method === 'workspace/configuration') { toServer({ jsonrpc: '2.0', id: m.id, result: (m.params?.items ?? []).map(() => null) }); return; }
     if (m.method === 'workspace/workspaceFolders') { toServer({ jsonrpc: '2.0', id: m.id, result: [{ uri: pathToFileURL(root).href, name: path.basename(root) }] }); return; }
+    if (m.method && m.id !== undefined && /^workspace\/\w+\/refresh$/.test(m.method)) { toServer({ jsonrpc: '2.0', id: m.id, result: null }); return; }
     // A language server only advises. Changing files on its own is refused.
     if (m.method === 'workspace/applyEdit') { toServer({ jsonrpc: '2.0', id: m.id, result: { applied: false } }); return; }
     toEditor(m);

@@ -113,7 +113,7 @@ export function Diff({ before, after, path, inline }: { before: string; after: s
     const monaco = getMonaco();
     // The file's name on a scheme of its own gives the right colours without being checked as a second copy of the file.
     const made = [before, after].map((text, i) => monaco.editor.createModel(text, undefined, monaco.Uri.from({ scheme: 'baobab-diff', path: `/${crypto.randomUUID()}/${i}/${path}` })));
-    const e = monaco.editor.createDiffEditor(holder.current!, { theme: `baobab-${theme}`, readOnly: true, originalEditable: false, automaticLayout: true, fontSize: inline ? 12 : fontSize, fontFamily: '"JetBrains Mono Variable", monospace', renderSideBySide: !inline, useInlineViewWhenSpaceIsLimited: true, minimap: { enabled: false }, scrollBeyondLastLine: false, hideUnchangedRegions: { enabled: true }, renderOverviewRuler: !inline, ...(inline ? { lineNumbers: 'off' as const, folding: false, lineDecorationsWidth: 12 } : {}) });
+    const e = monaco.editor.createDiffEditor(holder.current!, { theme: `baobab-${theme}`, readOnly: true, originalEditable: false, automaticLayout: true, fontSize: inline ? 12 : fontSize, fontFamily: '"JetBrains Mono Variable", monospace', renderSideBySide: !inline, useInlineViewWhenSpaceIsLimited: true, minimap: { enabled: false }, scrollBeyondLastLine: false, hideUnchangedRegions: { enabled: true }, renderOverviewRuler: false, ...(inline ? { lineNumbers: 'off' as const, folding: false, lineDecorationsWidth: 12 } : {}) });
     e.setModel({ original: made[0]!, modified: made[1]! });
     return () => { e.dispose(); for (const m of made) m.dispose(); };
   }, [before, after]);

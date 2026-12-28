@@ -31,6 +31,7 @@ button:hover:not(:disabled) { background: var(--select); }
 button:disabled { opacity: .5; cursor: default; }
 button.primary { background: var(--gold); border-color: var(--gold); color: var(--on-gold); font-weight: 650; }
 button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--gold) 86%, var(--ink)); }
+button.primary:disabled { opacity: 1; background: color-mix(in srgb, var(--gold) 38%, var(--bg)); border-color: transparent; color: color-mix(in srgb, var(--ink) 75%, var(--bg)); }
 button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); font-weight: 650; }
 button.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 85%, #000); }
 button.link { border: 0; background: none; padding: 0; text-align: start; text-decoration: underline; text-underline-offset: 2px; }
@@ -64,11 +65,11 @@ input[type=radio], input[type=checkbox] { accent-color: var(--gold); margin: 0; 
 .home h1 { display: flex; align-items: center; gap: 12px; font-size: 24px; font-stretch: 125%; font-weight: 750; }
 .home h1 b { color: var(--gold); font-weight: 500; }
 .builder { position: relative; border-radius: 14px; overflow: hidden; background: #060b18; color: #e4ebf8; border: 1px solid #1d2c4d; display: grid; --bg: #0b1428; --ink: #e4ebf8; --soft: #a9b9d5; --line-strong: #4d638f; --gold: #f6b93b; --on-gold: #1c1300; --blue: #4aa8ff; --red: #ff8a7a; color-scheme: dark; }
-.builder > div { padding: clamp(20px, 4vw, 40px); display: grid; gap: 12px; grid-area: 1 / 1; z-index: 1; max-width: 620px; }
+.builder > div { padding: clamp(20px, 4vw, 40px); display: grid; gap: 12px; grid-area: 1 / 1; z-index: 1; max-width: 560px; }
 .builder h2 { font-size: clamp(26px, 4vw, 38px); font-stretch: 122%; font-weight: 700; letter-spacing: -.01em; }
 .builder p { color: var(--soft); max-width: 56ch; }
 .builder form { display: grid; gap: 12px; margin-top: 8px; }
-.builder > img { grid-area: 1 / 1; justify-self: end; align-self: end; width: 78%; height: 100%; object-fit: cover; object-position: 70% 60%; mask: linear-gradient(to right, transparent 28%, #000 75%); }
+.builder > img { grid-area: 1 / 1; justify-self: end; align-self: end; width: 62%; height: 100%; object-fit: cover; object-position: 62% 100%; mask: linear-gradient(to right, transparent 12%, #000 50%); }
 .start { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .start button { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; text-align: start; padding: 16px; border-color: var(--line); background: var(--panel); border-radius: 10px; }
 .start svg { grid-row: span 2; align-self: center; color: var(--gold); }
@@ -292,6 +293,7 @@ dialog.bare { margin-top: 10vh; width: min(640px, calc(100vw - 24px)); } .bare .
   .activity { grid-row: 3; flex-direction: row; border: 0; border-top: 1px solid var(--line); padding: 0 0 env(safe-area-inset-bottom); }
   .activity button { flex: 1; height: 52px; } .activity .grow { display: none; } .phone-only { display: grid; flex: 1; }
   .activity button[aria-pressed=true] { color: var(--soft); } .activity button[aria-pressed=true]::before { display: none; }
+  .activity button[data-here=true] { color: var(--gold); box-shadow: inset 0 2px var(--gold); }
   .status { grid-row: 2; height: 24px; gap: 12px; }
   .side, .grandpa, .centre { grid-row: 1; width: 100%; display: none; border: 0; }
   .splitter { display: none; }

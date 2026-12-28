@@ -26,19 +26,19 @@ export function Workbench() {
     localStorage.removeItem('baobab-first-message');
     void ask(first.text, 'agent').then((ok) => { if (!ok) set({ draft: first.text }); });
   }, []);
-  const item = (I: typeof Files, label: string, id: string, active: boolean, run: () => void, badge = 0) => (
-    <button type="button" title={`${label} ${keysOf(id)}`} aria-label={badge ? `${label} (${badge})` : label} aria-pressed={active} onClick={run}><I size={22} aria-hidden />{badge > 0 && <i>{badge > 99 ? '99+' : badge}</i>}</button>
+  const item = (I: typeof Files, label: string, id: string, active: boolean, run: () => void, badge = 0, here = false) => (
+    <button type="button" title={`${label} ${keysOf(id)}`} aria-label={badge ? `${label} (${badge})` : label} aria-pressed={active} data-here={here} onClick={run}><I size={22} aria-hidden />{badge > 0 && <i>{badge > 99 ? '99+' : badge}</i>}</button>
   );
   return (
     <div className="workbench" data-phone={phoneView} data-side={side !== null} data-grandpa={grandpa} data-bottom={bottom !== null}>
       <nav className="activity" aria-label={t('Views')}>
         {item(House, t('Close project'), 'home', false, () => commands().find((c) => c.id === 'home')!.run())}
-        {item(Files, t('Files'), 'explorer', side === 'files', () => showSide('files'))}
-        {item(SearchIcon, t('Search in files'), 'search', side === 'search', () => showSide('search'))}
-        {item(GitBranch, t('Source control'), 'git', side === 'git', () => showSide('git'), changes)}
-        <span className="phone-only">{item(Code, t('Editor'), 'editor', phoneView === 'editor', () => set({ phoneView: 'editor' }))}</span>
-        {item(SquareTerminal, t('Terminal'), 'terminal', bottom === 'terminal', () => showBottom(bottom === 'terminal' && (innerWidth >= 800 || phoneView === 'bottom') ? null : 'terminal'))}
-        {item(Bot, t('Grandpa'), 'grandpa', grandpa, () => showGrandpa())}
+        {item(Files, t('Files'), 'explorer', side === 'files', () => showSide('files'), 0, phoneView === 'side' && side === 'files')}
+        {item(SearchIcon, t('Search in files'), 'search', side === 'search', () => showSide('search'), 0, phoneView === 'side' && side === 'search')}
+        {item(GitBranch, t('Source control'), 'git', side === 'git', () => showSide('git'), changes, phoneView === 'side' && side === 'git')}
+        <span className="phone-only">{item(Code, t('Editor'), 'editor', phoneView === 'editor', () => set({ phoneView: 'editor' }), 0, phoneView === 'editor')}</span>
+        {item(SquareTerminal, t('Terminal'), 'terminal', bottom === 'terminal', () => showBottom(bottom === 'terminal' && (innerWidth >= 800 || phoneView === 'bottom') ? null : 'terminal'), 0, phoneView === 'bottom')}
+        {item(Bot, t('Grandpa'), 'grandpa', grandpa, () => showGrandpa(), 0, phoneView === 'grandpa')}
         <span className="grow" />
         {item(Gear, t('Settings'), 'settings', false, () => openDialog({ kind: 'settings' }))}
       </nav>

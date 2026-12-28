@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { createApp } from './app.ts';
 import { loadConfig } from './config.ts';
 
+if (fs.existsSync('.env')) process.loadEnvFile('.env');
 const config = loadConfig();
 const app = await createApp(config);
 try { await app.listen({ host: config.host, port: config.port }); } catch (error) {
