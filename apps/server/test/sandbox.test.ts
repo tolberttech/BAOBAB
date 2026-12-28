@@ -36,15 +36,15 @@ test('sandbox: ordinary work in the project succeeds', boxed, async (t) => {
 
 test('sandbox: nothing outside the project can be read or changed', boxed, async (t) => {
   const s = await setup(t), outside = path.join(s.dir, 'outside.txt'), mine = path.join(os.homedir(), `.baobab-sandbox-test-${process.pid}`);
-  await fs.writeFile(outside, 'private'); await fs.writeFile(mine, 'private');
+  await fs.writeFile(outside, 's3cret'); await fs.writeFile(mine, 's3cret');
   cleanUp(t, () => fs.rm(mine, { force: true }));
   await fs.symlink(outside, path.join(s.root, 'link'));
   for (const file of [outside, mine, 'link', path.join(s.dataDir, 'sandbox', 'empty-file')]) {
     const r = await s.run(`cat '${file}'; echo changed > '${file}'`);
-    assert.doesNotMatch(r.output, /private/, file);
+    assert.doesNotMatch(r.output, /s3cret/, file);
   }
-  assert.equal(await fs.readFile(outside, 'utf8'), 'private');
-  assert.equal(await fs.readFile(mine, 'utf8'), 'private');
+  assert.equal(await fs.readFile(outside, 'utf8'), 's3cret');
+  assert.equal(await fs.readFile(mine, 'utf8'), 's3cret');
   assert.notEqual((await s.run(`ls -A '${os.homedir()}' | grep baobab-sandbox-test`)).exitCode, 0);
   await s.run(`mv '${s.root}' "$TMPDIR/moved"`);
   assert.ok(await fs.stat(s.root));
@@ -86,6 +86,15 @@ test('sandbox: the network is closed unless it is allowed', boxed, async (t) => 
   const go = `node -e "fetch('http://127.0.0.1:${(server.address() as { port: number }).port}').then(r=>r.text()).then(console.log,()=>console.log('closed'))"`;
   assert.equal((await s.run(go)).output.trim(), 'closed');
   assert.equal((await s.run(go, true)).output.trim(), 'reached');
+});
+
+// Needs the internet, so it runs only in the automatic checks.
+test('sandbox: packages can be installed when the internet is allowed', { skip: !process.env.BAOBAB_EXPECT_SANDBOX }, async (t) => {
+  const s = await setup(t, { 'package.json': '{"private":true}' });
+  const closed = await s.run('npm install is-number@7.0.0');
+  assert.notEqual(closed.exitCode, 0);
+  const r = await s.run('npm install is-number@7.0.0 && node -p "require(\'is-number\')(5)"', true, 60_000);
+  assert.ok(r.exitCode === 0 && r.output.trim().endsWith('true'), r.output);
 });
 
 test('sandbox: a command that runs too long is stopped, with what it started', boxed, async (t) => {
