@@ -211,7 +211,6 @@
  "Ask": "Perguntar",
  "Agent": "Agente",
  "Attach the open file": "Anexar o ficheiro aberto",
- "Commands and deletions always ask.": "Os comandos e as eliminações perguntam sempre.",
  "Review every edit": "Rever cada edição",
  "Stop": "Parar",
  "Send": "Enviar",
@@ -374,6 +373,11 @@
  "Off, because bubblewrap is not installed. Install it with your system’s package manager and start Baobab Studio again. Until then, commands run with your permissions, after you allow them.": "Desligada, porque o bubblewrap não está instalado. Instale-o com o gestor de pacotes do seu sistema e volte a iniciar o Baobab Studio. Até lá, os comandos correm com as suas permissões, depois de os permitir.",
  "Switched off by BAOBAB_SANDBOX. Commands run with your permissions, after you allow them.": "Desligada por BAOBAB_SANDBOX. Os comandos correm com as suas permissões, depois de os permitir.",
  "Off, because this system refused to start it. The security guide says what to do. Until then, commands run with your permissions, after you allow them.": "Desligada, porque este sistema recusou iniciá-la. O guia de segurança explica o que fazer. Até lá, os comandos correm com as suas permissões, depois de os permitir.",
- "It can change any file in this project. Undo does not cover that.": "Pode alterar qualquer ficheiro deste projeto. A opção de desfazer não abrange isso.",
- "It can download and send data, including this project’s files.": "Pode descarregar e enviar dados, incluindo os ficheiros deste projeto."
+ "It can download and send data, including this project’s files.": "Pode descarregar e enviar dados, incluindo os ficheiros deste projeto.",
+ "It can change any file in this project. You can undo that, except in files git ignores.": "Pode alterar qualquer ficheiro deste projeto. Pode desfazer isso, exceto nos ficheiros que o git ignora.",
+ "Shows each edit before it is made.": "Mostra cada alteração antes de ser feita.",
+ "Run harmless commands in the sandbox without asking": "Executar comandos inofensivos na caixa de areia sem perguntar",
+ "Commands that delete, publish, need the internet or leave the sandbox still ask. So does every command in a project too large for undo.": "Os comandos que apagam, publicam, precisam da internet ou saem da caixa de areia continuam a perguntar. O mesmo vale para qualquer comando num projeto demasiado grande para desfazer.",
+ "This project has too many files for undo to cover what commands change.": "Este projeto tem demasiados ficheiros para que se possa desfazer o que os comandos alteram.",
+ "Undo does not cover everything the last command changed: some files were too large or too many.": "Não é possível desfazer tudo o que o último comando alterou: alguns ficheiros eram demasiado grandes ou numerosos."
 }

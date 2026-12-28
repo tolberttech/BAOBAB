@@ -1,10 +1,12 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { join as joinPath } from 'node:path';
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
 import Fastify, { type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { AgentRunner } from './agent/runner.ts';
+import { Snapshots } from './agent/snapshots.ts';
 import { PRESETS } from './ai/presets.ts';
 import { Providers } from './ai/providers.ts';
 import { Audit } from './audit.ts';
@@ -20,6 +22,8 @@ import { Secrets } from './secrets.ts';
 import { Tasks, detectTasks } from './tasks.ts';
 import { TEMPLATES } from './templates.ts';
 import { Terminals } from './terminal.ts';
+import type { Files } from './workspace/files.ts';
+import { cleanRelative } from './workspace/paths.ts';
 import { searchFiles } from './workspace/search.ts';
 import { Workspaces } from './workspaces.ts';
 
@@ -53,7 +57,7 @@ const S = {
   }),
   ai: z.object({ activeProvider: z.string().nullable(), dailyTokenLimit: z.number().int().min(1000).nullable(), maxSteps: z.number().int().min(1).max(200) }).partial(),
   message: z.object({
-    text: z.string().max(100_000), mode: z.enum(['ask', 'agent']), autoApproveEdits: z.boolean(),
+    text: z.string().max(100_000), mode: z.enum(['ask', 'agent']), autoApproveEdits: z.boolean(), autoRun: z.boolean().default(false),
     attachments: z.array(z.object({ path, startLine: z.number().int().min(1).optional(), endLine: z.number().int().min(1).optional(), problems: z.array(z.string().max(1000)).max(50).optional() })).max(20).optional(),
   }),
   approval: z.object({ approved: z.boolean(), remember: z.boolean().default(false) }),
@@ -68,7 +72,9 @@ export async function createApp(config: Config) {
   const terminals = new Terminals((id, data, end) => live.send({ type: 'terminal-data', id, data, end }), (id, code) => live.send({ type: 'terminal-exit', id, code }));
   const tasks = new Tasks((workspaceId, run, chunk) => live.send({ type: 'task', workspaceId, run, ...(chunk ? { chunk } : {}) }));
   const sandbox = await Sandbox.start({ dataDir: config.dataDir, folders: config.sandboxFolders, off: !config.sandbox });
-  const agent = new AgentRunner(db, providers, audit, sandbox, (conversationId, event) => live.send({ type: 'agent', conversationId, event }));
+  const snapshots = new Snapshots(joinPath(config.dataDir, 'snapshots'));
+  await snapshots.clear(); // left over when the program was cut off
+  const agent = new AgentRunner(db, providers, audit, sandbox, snapshots, (conversationId, event) => live.send({ type: 'agent', conversationId, event }));
   const preview = new Preview(config.host, config.previewPort, config.allowedHosts);
 
   const app = Fastify({ bodyLimit: 12 * 1024 * 1024, forceCloseConnections: true });
@@ -123,15 +129,21 @@ export async function createApp(config: Config) {
   del(W, async (req) => { const { root } = project(req).files; workspaces.forget(req.params.id!); await sandbox.forget(root); });
 
   // ---- Files --------------------------------------------------------------------------------------------------------
+  // A command of Grandpa's may be running: what the person changes meanwhile is not his to undo.
+  const byPerson = <T>(req: Req, paths: string[], work: (files: Files) => Promise<T>) => {
+    const { files } = project(req);
+    for (const p of paths) snapshots.changedByPerson(files.root, cleanRelative(p));
+    return work(files);
+  };
   get(`${W}/files`, (req) => project(req).files.list(req.query.path ?? ''));
   get(`${W}/all-files`, (req) => project(req).files.all());
   get(`${W}/file`, (req) => project(req).files.read(req.query.path ?? ''));
-  post(`${W}/file`, S.write, async (req, b) => ({ hash: await project(req).files.write(b.path, b.content, b.expectedHash) }));
-  post(`${W}/entry`, S.entry, (req, b) => project(req).files.create(b.path, b.type));
-  post(`${W}/rename`, S.rename, (req, b) => project(req).files.rename(b.from, b.to));
+  post(`${W}/file`, S.write, async (req, b) => ({ hash: await byPerson(req, [b.path], (f) => f.write(b.path, b.content, b.expectedHash)) }));
+  post(`${W}/entry`, S.entry, (req, b) => byPerson(req, [b.path], (f) => f.create(b.path, b.type)));
+  post(`${W}/rename`, S.rename, (req, b) => byPerson(req, [b.from, b.to], (f) => f.rename(b.from, b.to)));
   post(`${W}/delete`, S.path, async (req, b) => {
-    const { files, info } = project(req);
-    const trashedTo = await files.trash(b.path);
+    const { info } = project(req);
+    const trashedTo = await byPerson(req, [b.path], (f) => f.trash(b.path));
     audit.record({ workspaceId: info.id, actor: 'person', action: 'delete', target: b.path, outcome: `moved to ${trashedTo}` });
     return { trashedTo };
   });
@@ -202,6 +214,6 @@ export async function createApp(config: Config) {
     });
   }
 
-  app.addHook('onClose', async () => { terminals.closeAll(); tasks.stopAll(); preview.stop(); await agent.stopAll(); live.close(); db.close(); });
+  app.addHook('onClose', async () => { terminals.closeAll(); tasks.stopAll(); preview.stop(); await agent.stopAll(); await snapshots.clear(); live.close(); db.close(); });
   return app;
 }

@@ -26,7 +26,7 @@ The master key is a file in the data folder that only your account can read. Thi
 | Read files that may hold secrets (`.env`, keys) | asks | asks |
 | Create or edit files | no | yes, or asks if you review every edit |
 | Delete a file | no | asks |
-| Run a command in the sandbox | no | asks; you can allow that exact command for the conversation |
+| Run a command in the sandbox | no | asks; you can allow that exact command for the conversation, or all harmless ones (below) |
 | Run a command with the internet, or outside the sandbox | no | asks every time |
 | Anything outside the project folder, or git's own files | no | no |
 
@@ -48,6 +48,8 @@ On Linux and macOS, Grandpa's commands run in a sandbox. The question he asks sa
 | The internet | closed, unless you allow it for that one command |
 
 Commands that cannot work this way, such as `git commit`, ask to run outside it. They then have all your account's rights.
+
+**Fewer questions.** With "Run harmless commands in the sandbox without asking", which is off until you choose it, a command runs unasked if it stays in the sandbox without the internet, matches none of the danger warnings, and undo covers the whole project. A command can hide what it does from the warnings; the sandbox and undo are what limit it then.
 
 **Linux** uses [bubblewrap](https://github.com/containers/bubblewrap). Install it (`sudo apt install bubblewrap`, `sudo dnf install bubblewrap`) and start Baobab Studio again. **Ubuntu 24.04** also blocks it until you allow it:
 
@@ -72,7 +74,7 @@ sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
 - The sandbox does not limit memory, disk or processor use, and it relies on the system's kernel having no holes.
 - Text in a project can try to mislead the AI. The policy limits the damage; your judgement on approvals is part of the protection.
 - Files Grandpa reads are sent to the AI service you chose. Use a local model for code that must not leave the computer.
-- Undo covers Grandpa's file edits, not what commands did.
+- Undo does not cover files that git ignores, such as a local database, nor dependencies or very large files.
 - Tasks, language servers and terminals run the project's own code. Only open projects you trust.
 
 ## Reporting a problem

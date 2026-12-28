@@ -54,7 +54,7 @@ browser  ──HTTP + WebSocket (token)──  server  ──  project folder, g
 1. A message starts a run. The project's outline and the attached files go with it.
 2. The AI answers with text, tool calls, or both.
 3. Every call goes through `policy.ts`, which allows it, refuses it, or asks the person. Policy is code: no text in a prompt or a file can change it.
-4. File changes are saved in a checkpoint first.
+4. File changes are saved in a checkpoint first. For a command, `snapshots.ts` copies the project's files before it and compares after it.
 5. Results go back to the AI, until it is done, is stopped, or reaches a limit.
 
 Specialists (architect, developer, debugger, tester, security, documentation) are the same loop with their own instructions and fewer tools. They work one after another, and their calls pass the same policy.

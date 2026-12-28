@@ -211,7 +211,6 @@
  "Ask": "Question",
  "Agent": "Agent",
  "Attach the open file": "Joindre le fichier ouvert",
- "Commands and deletions always ask.": "Les commandes et les suppressions demandent toujours.",
  "Review every edit": "Vérifier chaque modification",
  "Stop": "Arrêter",
  "Send": "Envoyer",
@@ -374,6 +373,11 @@
  "Off, because bubblewrap is not installed. Install it with your system’s package manager and start Baobab Studio again. Until then, commands run with your permissions, after you allow them.": "Désactivé, car bubblewrap n’est pas installé. Installez-le avec le gestionnaire de paquets de votre système et redémarrez Baobab Studio. D’ici là, les commandes s’exécutent avec vos droits, après votre accord.",
  "Switched off by BAOBAB_SANDBOX. Commands run with your permissions, after you allow them.": "Désactivé par BAOBAB_SANDBOX. Les commandes s’exécutent avec vos droits, après votre accord.",
  "Off, because this system refused to start it. The security guide says what to do. Until then, commands run with your permissions, after you allow them.": "Désactivé, car ce système a refusé de le démarrer. Le guide de sécurité explique quoi faire. D’ici là, les commandes s’exécutent avec vos droits, après votre accord.",
- "It can change any file in this project. Undo does not cover that.": "Elle peut modifier n’importe quel fichier de ce projet. L’annulation ne couvre pas cela.",
- "It can download and send data, including this project’s files.": "Elle peut télécharger et envoyer des données, y compris les fichiers de ce projet."
+ "It can download and send data, including this project’s files.": "Elle peut télécharger et envoyer des données, y compris les fichiers de ce projet.",
+ "It can change any file in this project. You can undo that, except in files git ignores.": "Elle peut modifier n’importe quel fichier de ce projet. Vous pouvez l’annuler, sauf dans les fichiers que git ignore.",
+ "Shows each edit before it is made.": "Montre chaque modification avant qu’elle soit faite.",
+ "Run harmless commands in the sandbox without asking": "Exécuter les commandes inoffensives dans le bac à sable sans demander",
+ "Commands that delete, publish, need the internet or leave the sandbox still ask. So does every command in a project too large for undo.": "Les commandes qui suppriment, publient, ont besoin d’internet ou quittent le bac à sable demandent toujours. De même pour toute commande dans un projet trop grand pour l’annulation.",
+ "This project has too many files for undo to cover what commands change.": "Ce projet a trop de fichiers pour que l’annulation couvre ce que les commandes modifient.",
+ "Undo does not cover everything the last command changed: some files were too large or too many.": "L’annulation ne couvre pas tout ce que la dernière commande a modifié : certains fichiers étaient trop gros ou trop nombreux."
 }

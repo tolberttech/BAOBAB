@@ -2,8 +2,9 @@ import type { FileChange } from '@baobab/protocol';
 import type { Db } from '../db.ts';
 import { UserError } from '../errors.ts';
 import { hashOf, type Files } from '../workspace/files.ts';
+import { contentNow, type Difference } from './snapshots.ts';
 
-interface Row { id: number; run_id: string; path: string; before: Uint8Array | null; after_hash: string | null; undone: number }
+interface Row { id: number; run_id: string; path: string; before: Uint8Array | null; after_hash: string | null; undone: number; mode: number | null }
 
 /** Keeps every file as it was before the AI first touched it in a run, so each change can be undone. */
 export class Checkpoints {
@@ -13,7 +14,13 @@ export class Checkpoints {
   /** Call before a change. Only the first version in a run is kept. */
   async before(files: Files, conversationId: string, runId: string, path: string) {
     const data = await files.readRaw(path);
-    this.db.prepare('INSERT OR IGNORE INTO checkpoints (run_id, conversation_id, path, before, after_hash) VALUES (?, ?, ?, ?, ?)').run(runId, conversationId, path, data, data && hashOf(data));
+    this.db.prepare('INSERT OR IGNORE INTO checkpoints (run_id, conversation_id, path, before, after_hash, mode) VALUES (?, ?, ?, ?, ?, ?)').run(runId, conversationId, path, data, data && hashOf(data), data && await files.modeOf(path));
+  }
+  /** Records a change that already happened, made by a command. */
+  async changed(files: Files, conversationId: string, runId: string, { path, before, mode }: Difference) {
+    const now = await contentNow(files, path), after = now && hashOf(now);
+    this.db.prepare(`INSERT INTO checkpoints (run_id, conversation_id, path, before, after_hash, mode) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT (run_id, path) DO UPDATE SET after_hash = excluded.after_hash, undone = 0`).run(runId, conversationId, path, before, after, mode);
   }
   /** Call after a change, so undo can tell whether someone else has edited the file since. */
   async after(files: Files, runId: string, path: string) {
@@ -39,7 +46,7 @@ export class Checkpoints {
     if (row.undone) return;
     const now = await files.readRaw(path);
     if (!force && (now && hashOf(now)) !== row.after_hash) throw new UserError(`"${path}" was changed again after Grandpa’s edit. Undoing would also remove the newer change.`, 409, 'conflict');
-    if (row.before) await files.writeRaw(path, Buffer.from(row.before));
+    if (row.before) await files.writeRaw(path, Buffer.from(row.before), row.mode);
     else if (now) await files.trash(path);
     this.db.prepare('UPDATE checkpoints SET undone = 1 WHERE id = ?').run(row.id);
   }

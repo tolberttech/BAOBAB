@@ -9,7 +9,7 @@ import { hideToolMarkup, parseToolText, renderCall, toPlainMessages } from '../s
 import { checkBranchName, checkCloneUrl, parseStatus } from '../src/git.ts';
 
 const tools = specs(GRANDPA_TOOLS);
-const agent = { mode: 'agent' as const, autoApproveEdits: true, rememberedCommands: new Set<string>(), sandbox: false };
+const agent = { mode: 'agent' as const, autoApproveEdits: true, rememberedCommands: new Set<string>(), sandbox: false, autoRun: false };
 
 test('policy: ask mode cannot change anything', () => {
   for (const [tool, input] of [['write_file', { path: 'a' }], ['edit_file', { path: 'a' }], ['delete_file', { path: 'a' }], ['run_command', { command: 'ls' }]] as const) assert.equal(decide(tool, input, { ...agent, mode: 'ask' }).kind, 'deny');
@@ -43,6 +43,14 @@ test('policy: a command allowed in the sandbox still asks before it leaves it', 
     assert.ok(d.kind === 'ask' && !d.canRemember && d.danger === (access === 'computer'), access);
   }
   assert.equal(decide('run_command', { command: 'npm test', access: 'computer' }, { ...boxed, sandbox: false }).kind, 'allow', 'without a sandbox there is nothing to leave');
+});
+
+test('policy: harmless commands run unasked only in the sandbox, and only when undo covers them', () => {
+  const free = { ...agent, sandbox: true, autoRun: true };
+  assert.equal(decide('run_command', { command: 'npm test' }, free).kind, 'allow');
+  for (const input of [{ command: 'npm test', access: 'network' }, { command: 'npm test', access: 'computer' }, { command: 'rm -rf src' }, { command: 'cat .env' }]) assert.equal(decide('run_command', input, free).kind, 'ask', JSON.stringify(input));
+  assert.equal(decide('run_command', { command: 'npm test' }, { ...free, sandbox: false }).kind, 'ask');
+  assert.equal(decide('run_command', { command: 'npm test' }, { ...free, mode: 'ask' }).kind, 'deny');
 });
 
 test('an edit must match exactly once, and keeps Windows line endings', () => {

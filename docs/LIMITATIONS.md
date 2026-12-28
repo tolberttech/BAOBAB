@@ -35,7 +35,7 @@
 - On Windows his commands run without a sandbox. See [security](SECURITY.md#the-sandbox).
 - In the sandbox, packages are downloaded again for each project, because a shared cache would let one project change another. On a costly connection, run the first install yourself in the terminal.
 - On macOS a sandboxed command cannot open a local port without the internet permission, so tests that start a server need it.
-- Undo covers his file edits, not the effects of commands.
+- Undo covers his edits and the files a command changed in the project. It does not cover files git ignores, dependencies, files over 20 MB, projects over 300 MB, or anything outside the project. Changes other programs make while a command runs count as the command's.
 - Specialists work one after another.
 - He cannot search the web or see pictures.
 - Costs are shown when the service reports them or you enter its prices. Token counts marked `~` are estimates.

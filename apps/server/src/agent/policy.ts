@@ -11,7 +11,9 @@ export type Decision =
   | { kind: 'ask'; reason: string; danger: boolean; canRemember: boolean }
   | { kind: 'deny'; reason: string };
 
-export interface PolicyContext { mode: AgentMode; autoApproveEdits: boolean; rememberedCommands: ReadonlySet<string>; sandbox: boolean }
+export interface PolicyContext { mode: AgentMode; autoApproveEdits: boolean; rememberedCommands: ReadonlySet<string>; sandbox: boolean;
+  /** The person let harmless commands run in the sandbox unasked, and undo covers this whole project. */
+  autoRun: boolean }
 
 /** Where a command would run. Without a sandbox there is only one answer. */
 export const accessOf = (input: Record<string, unknown>, sandbox: boolean): Access => (sandbox ? (input.access as Access | undefined) ?? 'sandbox' : 'computer');
@@ -43,7 +45,8 @@ export function decide(tool: string, input: Record<string, unknown>, context: Po
     const leaves = context.sandbox && access !== 'sandbox';
     if (!danger && !leaves && context.rememberedCommands.has(command)) return { kind: 'allow' };
     if (danger) return { kind: 'ask', reason: danger, danger: true, canRemember: false };
-    if (access === 'sandbox') return { kind: 'ask', reason: 'It can change any file in this project. Undo does not cover that.', danger: false, canRemember: true };
+    if (access === 'sandbox' && context.autoRun) return { kind: 'allow' };
+    if (access === 'sandbox') return { kind: 'ask', reason: 'It can change any file in this project. You can undo that, except in files git ignores.', danger: false, canRemember: true };
     if (access === 'network') return { kind: 'ask', reason: 'It can download and send data, including this project’s files.', danger: false, canRemember: false };
     return { kind: 'ask', reason: 'Commands run on your computer with your permissions.', danger: leaves, canRemember: !leaves };
   }

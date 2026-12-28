@@ -11,11 +11,10 @@
 
 ## Next, in this order
 
-1. **Fewer questions:** as a choice, let harmless commands run in the sandbox without asking. It first needs an undo for what commands change.
-2. **Installers** for Windows, macOS and Linux, so that Node is not needed first. A small desktop shell around the same server.
-3. **A debugger** through the Debug Adapter Protocol, starting with Node and Python.
-4. **Pull requests and issues** from GitHub, then GitLab.
-5. **Types from installed packages** in the TypeScript editor, by running its language server beside the others.
+1. **Installers** for Windows, macOS and Linux, so that Node is not needed first. A small desktop shell around the same server.
+2. **A debugger** through the Debug Adapter Protocol, starting with Node and Python.
+3. **Pull requests and issues** from GitHub, then GitLab.
+4. **Types from installed packages** in the TypeScript editor, by running its language server beside the others.
 
 ## Phase 4: Baobab Cloud
 

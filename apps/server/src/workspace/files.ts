@@ -82,10 +82,10 @@ export class Files {
     return hashOf(content);
   }
 
-  private async replace(abs: string, data: Buffer) {
+  private async replace(abs: string, data: Buffer, wanted?: number | null) {
     await fs.mkdir(path.dirname(abs), { recursive: true });
     const temp = path.join(path.dirname(abs), `.${path.basename(abs)}.${crypto.randomBytes(4).toString('hex')}.tmp`);
-    const mode = await fs.stat(abs).then((s) => s.mode & 0o777, () => 0o644);
+    const mode = wanted ?? await fs.stat(abs).then((s) => s.mode & 0o777, () => 0o644);
     try {
       const handle = await fs.open(temp, 'wx', mode);
       try { await handle.writeFile(data); await handle.sync(); } finally { await handle.close(); }
@@ -96,7 +96,8 @@ export class Files {
   async readRaw(rel: string): Promise<Buffer | null> {
     return fs.readFile(await resolveInside(this.root, rel)).catch((e) => { if (codeOf(e) === 'ENOENT') return null; throw e; });
   }
-  async writeRaw(rel: string, data: Buffer) { await this.replace((await this.writable(rel)).abs, data); }
+  async writeRaw(rel: string, data: Buffer, mode?: number | null) { await this.replace((await this.writable(rel)).abs, data, mode); }
+  async modeOf(rel: string): Promise<number | null> { return fs.stat(await resolveInside(this.root, rel)).then((s) => s.mode & 0o777, () => null); }
 
   async create(rel: string, type: 'file' | 'dir') {
     const { clean, abs } = await this.writable(rel);

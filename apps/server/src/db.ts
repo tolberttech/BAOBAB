@@ -27,6 +27,8 @@ const MIGRATIONS = [
   CREATE TRIGGER audit_no_update BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT, 'audit is append-only'); END;
   CREATE TRIGGER audit_no_delete BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT, 'audit is append-only'); END;
   `,
+  // Whether the file could be run as a program, and by whom.
+  'ALTER TABLE checkpoints ADD COLUMN mode INTEGER',
 ];
 
 export type Db = DatabaseSync;

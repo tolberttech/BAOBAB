@@ -68,6 +68,39 @@ test('a refused command does not run, and Grandpa is told', async (t) => {
   assert.match(s.ai.requests[1]!.body.messages.at(-1).content, /refused/);
 });
 
+const script = "const f=require('fs');f.writeFileSync('a.txt','B');f.rmSync('run.sh');f.mkdirSync('d');f.writeFileSync('d/n.txt','n')";
+test('what a command changed can be undone, also when it is stopped half way', async (t) => {
+  const s = await setup(t, [{ tools: [{ name: 'run_command', input: { command: `node -e "${script};setTimeout(()=>{},60000)"`, reason: 'x' } }] }], { 'a.txt': 'A', 'run.sh': '#!/bin/sh\n' });
+  await fs.chmod(path.join(s.p.path, 'run.sh'), 0o755);
+  await s.say('go');
+  await s.answer(await s.approval(), true);
+  for (let i = 0; i < 100 && !(await s.file('d/n.txt').catch(() => '')); i++) await new Promise((r) => { setTimeout(r, 50); });
+  await s.a.ok('POST', `${s.c}/stop`);
+  assert.equal((await s.ended()).status, 'stopped');
+  const { changes } = await s.a.ok('GET', s.c);
+  assert.deepEqual(changes.map((x: any) => `${x.kind} ${x.path}`).sort(), ['created d/n.txt', 'deleted run.sh', 'modified a.txt']);
+  await s.a.ok('POST', `${s.c}/undo`, { changes });
+  assert.equal(await s.file('a.txt'), 'A');
+  assert.equal(await s.file('run.sh'), '#!/bin/sh\n');
+  if (process.platform !== 'win32') assert.equal((await fs.stat(path.join(s.p.path, 'run.sh'))).mode & 0o777, 0o755, 'it can still be run');
+  await assert.rejects(s.file('d/n.txt'));
+});
+
+test('harmless commands run unasked only when the person chose that, and the sandbox is on', async (t) => {
+  const call = (command: string, access?: string) => ({ tools: [{ name: 'run_command', input: { command, reason: 'x', ...(access ? { access } : {}) } }] });
+  const s = await setup(t, [call('echo quiet > made.txt'), call('echo x', 'computer'), { text: 'ok' }], { 'a.txt': 'A' });
+  const { sandbox } = await s.a.ok('GET', '/api/state');
+  await s.say('go', { autoRun: true });
+  const first = await s.approval();
+  if (sandbox.on) {
+    assert.equal(first.access, 'computer', 'the first command did not ask, leaving the sandbox does');
+    assert.match(await s.file('made.txt'), /quiet/);
+  } else assert.equal(first.command, 'echo quiet > made.txt');
+  await s.answer(first, false);
+  if (!sandbox.on) await s.answer(await s.approval(1), false);
+  await s.ended();
+});
+
 test('ask mode only reads, whatever the model tries', async (t) => {
   const s = await setup(t, [{ tools: [{ name: 'write_file', input: { path: 'a', content: 'x' } }] }, { text: 'I may not.' }]);
   await s.say('explain', { mode: 'ask' });

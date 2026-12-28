@@ -2,7 +2,7 @@ import type { ApprovalRequest, AuditEntry, FileChange, ToolCall, UsageSummary } 
 import { ArrowUp, Check, FileDiff, History, Paperclip, Plus, Shield, ShieldOff, Square, Trash2, Undo2, X } from 'lucide-react';
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, get } from '../lib/api.ts';
-import { answer, ask, deleteConversation, newConversation, openConversation, originalOf, setMode, setReview, stop, undo, useGrandpa, type Item } from '../lib/grandpa.ts';
+import { answer, ask, deleteConversation, newConversation, openConversation, originalOf, setMode, setAutoRun, setReview, stop, undo, useGrandpa, type Item } from '../lib/grandpa.ts';
 import { dateTime, number, t } from '../lib/i18n.ts';
 import { toHtml } from '../lib/markdown.ts';
 import { attempt, currentTab, openDialog, set, toast, useStudio } from '../lib/store.ts';
@@ -133,7 +133,7 @@ function Changes({ changes, running }: { changes: FileChange[]; running: boolean
 }
 
 function Composer() {
-  const { mode, reviewEdits, running, current } = useGrandpa(), { attached, draft, app } = useStudio(), [sending, setSending] = useState(false);
+  const { mode, reviewEdits, autoRun, running, current } = useGrandpa(), { attached, draft, app } = useStudio(), [sending, setSending] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null), provider = app!.providers.find((p) => p.id === app!.ai.activeProvider);
   const send = async () => { if (!draft.trim() || running || sending) return; setSending(true); await ask(draft); setSending(false); };
   useEffect(() => { const i = input.current!; i.style.height = 'auto'; i.style.height = `${Math.min(i.scrollHeight + 2, 220)}px`; }, [draft]);
@@ -149,10 +149,11 @@ function Composer() {
           {(['ask', 'agent'] as const).map((m) => <button key={m} type="button" role="radio" aria-checked={mode === m} title={m === 'ask' ? t('Grandpa reads and answers. He changes nothing.') : t('Grandpa changes files and runs commands.')} onClick={() => setMode(m)}>{m === 'ask' ? t('Ask') : t('Agent')}</button>)}
         </div>
         <IconButton icon={Paperclip} size={16} label={t('Attach the open file')} onClick={attachOpen} />
-        {mode === 'agent' && <label className="check" title={t('Commands and deletions always ask.')}><input type="checkbox" checked={reviewEdits} onChange={(e) => setReview(e.target.checked)} />{t('Review every edit')}</label>}
+        {mode === 'agent' && <label className="check" title={t('Shows each edit before it is made.')}><input type="checkbox" checked={reviewEdits} onChange={(e) => setReview(e.target.checked)} />{t('Review every edit')}</label>}
         <span className="grow" />
         {running ? <button type="button" className="send stop" aria-label={t('Stop')} title={t('Stop')} onClick={() => void stop()}><Square size={14} aria-hidden /></button> : <button className="send" aria-label={t('Send')} title={t('Send')} disabled={!draft.trim() || sending}><ArrowUp size={18} aria-hidden /></button>}
       </div>
+      {mode === 'agent' && app!.sandbox.on && <label className="check" title={t('Commands that delete, publish, need the internet or leave the sandbox still ask. So does every command in a project too large for undo.')}><input type="checkbox" checked={autoRun} onChange={(e) => setAutoRun(e.target.checked)} />{t('Run harmless commands in the sandbox without asking')}</label>}
       <button type="button" className="link model" onClick={() => openDialog({ kind: 'settings', section: 'ai' })}>{provider ? `${provider.label}${provider.model ? ` · ${provider.model}` : ''}` : t('No AI provider yet')}</button>
     </form>
   );

@@ -13,10 +13,11 @@ import { Checkpoints } from './checkpoints.ts';
 import { compact, repair, sizeOf } from './history.ts';
 import { accessOf, decide } from './policy.ts';
 import { GRANDPA_PROMPT, projectContext, specialistPrompt } from './prompts.ts';
+import type { Snapshots } from './snapshots.ts';
 import { GRANDPA_TOOLS, SPECIALISTS, TOOLS, specs, type ToolContext, type ToolName } from './tools.ts';
 
 export interface Project { info: WorkspaceInfo; files: Files; git: Git }
-export interface StartOptions { text: string; mode: AgentMode; autoApproveEdits: boolean; attachments?: Attachment[] }
+export interface StartOptions { text: string; mode: AgentMode; autoApproveEdits: boolean; autoRun?: boolean; attachments?: Attachment[] }
 
 interface Pending { request: ApprovalRequest; agent?: SpecialistRole; resolve: (approved: boolean) => void }
 interface Run {
@@ -35,14 +36,15 @@ export class AgentRunner {
   private readonly providers: Providers;
   private readonly audit: Audit;
   private readonly sandbox: Sandbox;
+  private readonly snapshots: Snapshots;
   private readonly working = new Set<Promise<void>>();
   private readonly emit: (conversationId: string, event: AgentEvent) => void;
   readonly checkpoints: Checkpoints;
   private readonly runs = new Map<string, Run>(); // by conversation
   private readonly remembered = new Map<string, Set<string>>(); // commands allowed for the rest of a conversation
 
-  constructor(db: Db, providers: Providers, audit: Audit, sandbox: Sandbox, emit: (conversationId: string, event: AgentEvent) => void) {
-    this.db = db; this.providers = providers; this.audit = audit; this.sandbox = sandbox; this.emit = emit; this.checkpoints = new Checkpoints(db);
+  constructor(db: Db, providers: Providers, audit: Audit, sandbox: Sandbox, snapshots: Snapshots, emit: (conversationId: string, event: AgentEvent) => void) {
+    this.db = db; this.providers = providers; this.audit = audit; this.sandbox = sandbox; this.snapshots = snapshots; this.emit = emit; this.checkpoints = new Checkpoints(db);
   }
 
   // ---- Conversations ------------------------------------------------------------------------------------------------
@@ -212,6 +214,7 @@ export class AgentRunner {
   private async runTool(run: Run, call: ToolCall, allowed: readonly ToolName[], agent?: SpecialistRole): Promise<ToolResult> {
     const { project, options, controller } = run, actor = agent ?? 'grandpa';
     const answer = (content: string, isError = false): ToolResult => ({ id: call.id, name: call.name, content, ...(isError ? { isError } : {}) });
+    const { files } = project;
     const target = String(call.input.command ?? call.input.path ?? call.input.query ?? call.input.role ?? '');
     const record = (outcome: string) => this.audit.record({ workspaceId: project.info.id, actor, action: call.name, target, outcome });
 
@@ -225,7 +228,8 @@ export class AgentRunner {
       const memory = this.remembered.get(run.conversationId) ?? new Set<string>();
       const sandbox = call.name === 'run_command' && await this.sandbox.covers(project.files.root) ? this.sandbox : null;
       const access = call.name === 'run_command' ? accessOf(input, Boolean(sandbox)) : undefined;
-      const decision = decide(call.name, input, { mode: options.mode, autoApproveEdits: options.autoApproveEdits, rememberedCommands: memory, sandbox: Boolean(sandbox) });
+      const autoRun = Boolean(sandbox && options.autoRun && access === 'sandbox' && await this.undoCovers(files));
+      const decision = decide(call.name, input, { mode: options.mode, autoApproveEdits: options.autoApproveEdits, rememberedCommands: memory, sandbox: Boolean(sandbox), autoRun });
       if (decision.kind === 'deny') { record('denied by policy'); return answer(decision.reason, true); }
       if (decision.kind === 'ask') {
         const shown = (await tool.preview?.(input, project.files)) ?? { title: `${call.name} ${target}` };
@@ -245,6 +249,20 @@ export class AgentRunner {
     }
   }
 
+  private async undoCovers(files: Files): Promise<boolean> {
+    const snapshot = await this.snapshots.take(files.root);
+    if (snapshot) this.snapshots.close(snapshot);
+    return snapshot?.complete ?? false;
+  }
+  private async observe<T>(run: Run, work: () => Promise<T>): Promise<T> {
+    const { files } = run.project, snapshot = await this.snapshots.take(files.root);
+    if (!snapshot) { this.emit(run.conversationId, { type: 'notice', text: 'This project has too many files for undo to cover what commands change.' }); return work(); }
+    try { return await work(); } finally {
+      const { missed } = await this.snapshots.differences(snapshot, (d) => this.checkpoints.changed(files, run.conversationId, run.id, d)).finally(() => this.snapshots.close(snapshot));
+      this.emit(run.conversationId, { type: 'changes', changes: this.checkpoints.list(run.conversationId) });
+      if (missed) this.emit(run.conversationId, { type: 'notice', text: 'Undo does not cover everything the last command changed: some files were too large or too many.' });
+    }
+  }
   private toolContext(run: Run, signal: AbortSignal, sandbox: Sandbox | null): ToolContext {
     const { files, git } = run.project;
     return {
@@ -256,6 +274,7 @@ export class AgentRunner {
         try { await work(); } finally { await this.checkpoints.after(files, run.id, path); }
         this.emit(run.conversationId, { type: 'changes', changes: this.checkpoints.list(run.conversationId) });
       },
+      observe: (work) => this.observe(run, work),
       setPlan: (steps) => {
         this.db.prepare('UPDATE conversations SET plan = ? WHERE id = ?').run(JSON.stringify(steps), run.conversationId);
         this.emit(run.conversationId, { type: 'plan', steps });

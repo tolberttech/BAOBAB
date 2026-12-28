@@ -16,14 +16,15 @@ export type Item =
 interface View { conversation: Conversation; messages: ChatMessage[]; plan: PlanStep[]; changes: FileChange[]; running: string | null; streaming: string; approvals: ApprovalRequest[] }
 interface Grandpa {
   conversations: Conversation[]; current: string | null; items: Item[]; plan: PlanStep[]; changes: FileChange[]; approvals: ApprovalRequest[];
-  running: boolean; streaming: string; streamingAgent?: SpecialistRole; tokens: number; cost: number | null; mode: AgentMode; reviewEdits: boolean;
+  running: boolean; streaming: string; streamingAgent?: SpecialistRole; tokens: number; cost: number | null; mode: AgentMode; reviewEdits: boolean; autoRun: boolean;
 }
 export const useGrandpa = create<Grandpa>(() => ({
   conversations: [], current: null, items: [], plan: [], changes: [], approvals: [], running: false, streaming: '', tokens: 0, cost: null,
-  mode: localStorage.getItem('baobab-mode') === '"agent"' ? 'agent' : 'ask', reviewEdits: localStorage.getItem('baobab-review') === 'true',
+  mode: localStorage.getItem('baobab-mode') === '"agent"' ? 'agent' : 'ask', reviewEdits: localStorage.getItem('baobab-review') === 'true', autoRun: localStorage.getItem('baobab-autorun') === 'true',
 }));
 const set = useGrandpa.setState, state = useGrandpa.getState;
 export const setMode = (mode: AgentMode) => { set({ mode }); remember('mode', mode); };
+export const setAutoRun = (autoRun: boolean) => { set({ autoRun }); remember('autorun', autoRun); };
 export const setReview = (reviewEdits: boolean) => { set({ reviewEdits }); remember('review', reviewEdits); };
 
 function toItems(messages: ChatMessage[]): Item[] {
@@ -59,7 +60,7 @@ export async function ask(text: string, mode = state().mode): Promise<boolean> {
     if (!(await saveAll())) throw new Error(t('Some files could not be saved, so Grandpa was not asked. Sort those out first.'));
     let id = state().current;
     if (!id) { ({ id } = await post<Conversation>(wsPath('/conversations'))); set({ current: id }); }
-    await post(path(id, '/messages'), { text, mode, autoApproveEdits: !state().reviewEdits, attachments: studio().attached });
+    await post(path(id, '/messages'), { text, mode, autoApproveEdits: !state().reviewEdits, autoRun: state().autoRun, attachments: studio().attached });
     setStudio({ attached: [], draft: '' });
     return true;
   });

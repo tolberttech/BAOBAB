@@ -102,3 +102,23 @@ test('works on a phone', async ({ page, studio }) => {
   await expect(page.locator('.code')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways scrolling').toBe(true);
 });
+
+test('harmless commands can run without asking, and what they changed can be undone', async ({ page, studio }) => {
+  const { sandbox } = await studio.ok('GET', '/api/state');
+  test.skip(!sandbox.on, 'only offered where there is a sandbox');
+  const p = await studio.open({ 'a.txt': 'before\n' });
+  await studio.ai([{ tools: [{ name: 'run_command', input: { command: 'echo after > a.txt', reason: 'Change it' } }] }, { text: 'Changed.' }]);
+  await page.reload();
+  const chat = page.getByRole('region', { name: 'Grandpa' });
+  await chat.getByRole('radio', { name: 'Agent' }).click();
+  const box = chat.getByLabel('Run harmless commands in the sandbox without asking');
+  await expect(box).not.toBeChecked();
+  await box.check();
+  await chat.getByLabel('Message to Grandpa').fill('Change it');
+  await page.keyboard.press('Enter');
+  await expect(chat.getByText('Changed.')).toBeVisible();
+  expect(await fs.readFile(path.join(p.path, 'a.txt'), 'utf8')).toBe('after\n');
+  await chat.getByRole('button', { name: 'Undo a.txt' }).click();
+  await expect(chat.locator('.made').getByText('undone')).toBeVisible();
+  expect(await fs.readFile(path.join(p.path, 'a.txt'), 'utf8')).toBe('before\n');
+});
