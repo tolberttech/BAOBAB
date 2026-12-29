@@ -12,6 +12,15 @@ export function agentEnv(): Record<string, string> {
   return { ...env, NO_COLOR: '1', CI: '1', GIT_TERMINAL_PROMPT: '0' };
 }
 
+/**
+ * Ends this program, after everything is saved and closed. On Windows an ordinary exit can wait forever for the terminal
+ * component, which would leave files in use when Baobab Studio is updated or removed.
+ */
+export function endNow(): never {
+  if (process.platform === 'win32') process.kill(process.pid, 'SIGKILL');
+  process.exit(0);
+}
+
 /** Stops a process and everything it started. */
 export function killTree(child: ChildProcess) {
   if (!child.pid || child.exitCode !== null) return;

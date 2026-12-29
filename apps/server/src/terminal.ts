@@ -31,5 +31,11 @@ export class Terminals {
     if (Number.isInteger(cols) && Number.isInteger(rows) && cols > 0 && rows > 0 && cols < 1000 && rows < 1000) this.sessions.get(id)?.process.resize(cols, rows);
   }
   close(id: string) { this.sessions.get(id)?.process.kill(); }
-  closeAll() { for (const s of this.sessions.values()) s.process.kill(); }
+  /** Ends every terminal and waits, for a moment, until they have ended. */
+  async closeAll() {
+    const all = [...this.sessions.values()];
+    const ended = Promise.all(all.map((s) => new Promise<void>((resolve) => { s.process.onExit(() => resolve()); })));
+    for (const s of all) s.process.kill();
+    if (all.length) await Promise.race([ended, new Promise((resolve) => { setTimeout(resolve, 3000).unref(); })]);
+  }
 }

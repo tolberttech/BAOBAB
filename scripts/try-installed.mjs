@@ -47,7 +47,8 @@ try {
 
   const quit = spawnSync(starter, ['--quit'], { env, timeout: 30_000 });
   assert.equal(quit.status, 0);
-  await until('stop', () => !read());
+  assert.equal(read(), null);
+  assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' }, 'the program is really gone');
   await assert.rejects(fetch(url), 'it has stopped');
   fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
   console.log('The installed program works.');

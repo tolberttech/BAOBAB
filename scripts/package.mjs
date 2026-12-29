@@ -27,7 +27,7 @@ for (const f of ['package.json', 'package-lock.json', 'packages/protocol/package
 const npm = process.env.npm_execpath ?? path.join(path.dirname(process.execPath), os === 'win32' ? 'node_modules/npm/bin/npm-cli.js' : '../lib/node_modules/npm/bin/npm-cli.js');
 run(process.execPath, [npm, 'ci', '--omit=dev', '--ignore-scripts', '--workspace', '@baobab/server', '--no-audit', '--no-fund', `--os=${os}`, `--cpu=${arch}`], { cwd: app });
 for (const f of ['node_modules/@baobab', 'node_modules/.bin', 'package-lock.json', 'packages', 'apps/web/package.json', 'node_modules/@anthropic-ai/sdk/src']) fs.rmSync(path.join(app, f), { recursive: true, force: true });
-for (const f of fs.readdirSync(path.join(app, 'node_modules'), { recursive: true, encoding: 'utf8' })) if (/\.(d\.[cm]?ts|map)$/.test(f)) fs.rmSync(path.join(app, 'node_modules', f));
+for (const f of fs.readdirSync(path.join(app, 'node_modules'), { recursive: true, encoding: 'utf8' })) if (/\.(d\.[cm]?ts|map)$|\.pdb$/.test(f)) fs.rmSync(path.join(app, 'node_modules', f));
 if (!fs.readdirSync(path.join(app, 'node_modules/@lydell')).some((d) => d === `node-pty-${os}-${arch}`)) throw new Error('The terminal component for this system is missing.');
 
 // ---- Node.js, with npm, so that projects can be built without installing anything else ----------------------------------

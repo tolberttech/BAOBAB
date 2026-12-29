@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { createApp } from './app.ts';
 import { loadConfig } from './config.ts';
+import { endNow } from './process.ts';
 
 if (fs.existsSync('.env')) process.loadEnvFile('.env');
 const config = loadConfig();
@@ -27,5 +28,5 @@ let closing = false;
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => {
   if (closing) process.exit(1);
   closing = true;
-  void app.close().then(() => process.exit(0));
+  void app.close().then(endNow);
 });

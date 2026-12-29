@@ -228,6 +228,6 @@ export async function createApp(config: Config) {
     });
   }
 
-  app.addHook('onClose', async () => { terminals.closeAll(); tasks.stopAll(); preview.stop(); await agent.stopAll(); await snapshots.clear(); live.close(); db.close(); });
+  app.addHook('onClose', async () => { const ended = terminals.closeAll(); tasks.stopAll(); preview.stop(); await agent.stopAll(); await ended; await snapshots.clear(); live.close(); db.close(); });
   return app;
 }

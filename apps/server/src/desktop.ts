@@ -11,6 +11,7 @@ import path from 'node:path';
 import { createApp } from './app.ts';
 import { loadConfig, type Config } from './config.ts';
 import { codeOf, messageOf } from './errors.ts';
+import { endNow } from './process.ts';
 import { proofOf } from './sign-in.ts';
 
 process.chdir(os.homedir());
@@ -65,8 +66,12 @@ async function main() {
   const first = await findOther();
   if (process.argv.includes('--quit')) {
     if (!first) return;
+    const { pid } = JSON.parse(fs.readFileSync(running, 'utf8')) as { pid: number };
     await first.call('/api/quit');
-    for (let i = 0; i < 100 && fs.existsSync(running); i++) await new Promise((r) => { setTimeout(r, 100); });
+    // An update can replace the files only when the program is really gone.
+    const alive = () => { try { process.kill(pid, 0); return true; } catch { return false; } };
+    for (let i = 0; i < 120 && alive(); i++) await new Promise((r) => { setTimeout(r, 100); });
+    if (alive()) process.kill(pid, 'SIGKILL');
     return;
   }
   if (first) { await open(first); return; }
@@ -87,7 +92,7 @@ async function main() {
     const quit = () => {
       if (closing) return;
       closing = true;
-      const end = () => { fs.rmSync(running, { force: true }); process.exit(0); };
+      const end = () => { fs.rmSync(running, { force: true }); endNow(); };
       setTimeout(end, 8000).unref();
       void app!.close().then(end, end);
     };
