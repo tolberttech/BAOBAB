@@ -1,8 +1,6 @@
 {
- "Baobab Studio’s server is not answering. Check the terminal where you started it.": "O servidor do Baobab Studio não responde. Veja o terminal onde o iniciou.",
  "This browser is not signed in": "Este navegador não tem sessão iniciada",
  "Baobab Studio is not running": "O Baobab Studio não está a funcionar",
- "Open the link shown in the terminal where you started Baobab Studio. It signs this browser in.": "Abra a ligação mostrada no terminal onde iniciou o Baobab Studio. Ela inicia a sessão neste navegador.",
  "Try again": "Tentar de novo",
  "Bottom panel": "Painel inferior",
  "Bottom panel height": "Altura do painel inferior",
@@ -379,5 +377,10 @@
  "Run harmless commands in the sandbox without asking": "Executar comandos inofensivos na caixa de areia sem perguntar",
  "Commands that delete, publish, need the internet or leave the sandbox still ask. So does every command in a project too large for undo.": "Os comandos que apagam, publicam, precisam da internet ou saem da caixa de areia continuam a perguntar. O mesmo vale para qualquer comando num projeto demasiado grande para desfazer.",
  "This project has too many files for undo to cover what commands change.": "Este projeto tem demasiados ficheiros para que se possa desfazer o que os comandos alteram.",
- "Undo does not cover everything the last command changed: some files were too large or too many.": "Não é possível desfazer tudo o que o último comando alterou: alguns ficheiros eram demasiado grandes ou numerosos."
+ "Undo does not cover everything the last command changed: some files were too large or too many.": "Não é possível desfazer tudo o que o último comando alterou: alguns ficheiros eram demasiado grandes ou numerosos.",
+ "Open Baobab Studio from your applications, or with the link shown in the terminal where you started it. That signs this browser in.": "Abra o Baobab Studio a partir das suas aplicações, ou com a ligação mostrada no terminal onde o iniciou. Isso inicia a sessão neste navegador.",
+ "Baobab Studio is not answering. Start it again from your applications, or check the terminal where you started it.": "O Baobab Studio não responde. Volte a iniciá-lo a partir das suas aplicações, ou veja o terminal onde o iniciou.",
+ "Quit Baobab Studio": "Sair do Baobab Studio",
+ "It has stopped, and so have its terminals and commands. You can close this page.": "Parou, e os seus terminais e comandos também. Pode fechar esta página.",
+ "Closing this page leaves Baobab Studio running, so that long work can finish.": "Fechar esta página deixa o Baobab Studio a funcionar, para que os trabalhos longos possam terminar."
 }

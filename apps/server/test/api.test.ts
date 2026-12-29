@@ -6,6 +6,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import type { TaskDef } from '@baobab/protocol';
 import { liveSocket, providerFor, startApp } from './helpers.ts';
+import { proofOf } from '../src/sign-in.ts';
 
 test('the API is closed without the token, to other websites and to other host names', async (t) => {
   const a = await startApp(t);
@@ -130,4 +131,16 @@ test('API keys are encrypted, never returned, and dropped when the address chang
   assert.ok(!disk.includes('sk-test-secret'));
   const { apiKey: _, ...noKey } = providerFor('https://two.example/v1');
   assert.equal((await a.ok('POST', '/api/providers', { ...noKey, id: saved.id })).hasKey, false);
+});
+
+test('a sign-in code works once, and the server proves itself before it is given the token', async (t) => {
+  const a = await startApp(t);
+  assert.equal((await a.call('POST', '/api/sign-in-code', undefined, { Authorization: 'none' })).status, 401);
+  const { code } = await a.ok('POST', '/api/sign-in-code'), use = (c: string) => a.call('POST', '/api/sign-in', undefined, { Authorization: '', 'X-Code': c });
+  assert.equal((await use('wrong')).status, 401);
+  assert.deepEqual(await use(code), { status: 200, body: { token: a.config.token } });
+  assert.equal((await use(code)).status, 401);
+  const { body } = await a.call('GET', '/api/hello?nonce=abc', undefined, { Authorization: '' });
+  assert.equal(body.proof, proofOf(a.config.token, 'abc'));
+  assert.equal((await a.call('POST', '/api/quit')).status, 409, 'started in a terminal, it is stopped there');
 });

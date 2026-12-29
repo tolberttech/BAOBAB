@@ -11,7 +11,7 @@
 
 ## Next, in this order
 
-1. **Installers** for Windows, macOS and Linux, so that Node is not needed first. A small desktop shell around the same server.
+1. **Signed installers with updates.** The installers exist; signing needs certificates that only the owner can buy.
 2. **A debugger** through the Debug Adapter Protocol, starting with Node and Python.
 3. **Pull requests and issues** from GitHub, then GitLab.
 4. **Types from installed packages** in the TypeScript editor, by running its language server beside the others.

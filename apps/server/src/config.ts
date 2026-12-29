@@ -11,6 +11,8 @@ export interface Config {
   /** Host names besides localhost that may be used to reach the server. */
   allowedHosts: string[];
   /** Commands from the AI run in a sandbox where the system has one. These folders are readable in it, besides the usual ones. */
+  /** Set when it was started from an icon: how to stop it. */
+  quit?: () => void;
   sandbox: boolean; sandboxFolders: string[];
 }
 

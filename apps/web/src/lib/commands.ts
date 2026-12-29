@@ -1,9 +1,10 @@
+import { post } from './api.ts';
 import { newConversation } from './grandpa.ts';
 import { t } from './i18n.ts';
 import { attempt, currentTab, openDialog, remember, set, showBottom, showGrandpa, showSide, state, toast } from './store.ts';
 import { askNew, closeTab, openPreview, saveAll, saveFile, splitEditor } from './workspace.ts';
 
-export interface Command { id: string; label: string; keys?: string; match?: (e: KeyboardEvent, ctrl: boolean) => boolean; needsProject?: boolean; run: () => void }
+export interface Command { id: string; label: string; keys?: string; match?: (e: KeyboardEvent, ctrl: boolean) => boolean; needsProject?: boolean; hidden?: boolean; run: () => void }
 const mac = /mac|iphone|ipad/i.test(navigator.platform);
 const key = (e: KeyboardEvent, name: string) => e.key.toLowerCase() === name;
 
@@ -35,10 +36,16 @@ const ALL = (): Command[] => [
   { id: 'theme', label: t('Switch between dark and light'), run: () => setTheme(state().theme === 'dark' ? 'light' : 'dark') },
   { id: 'settings', label: t('Settings'), keys: 'Ctrl+,', match: (e, c) => c && key(e, ','), run: () => openDialog({ kind: 'settings' }) },
   { id: 'home', label: t('Close project'), needsProject: true, run: () => void attempt(async () => { if (await saveAll()) { location.hash = ''; location.reload(); } }) },
+  { id: 'quit', label: t('Quit Baobab Studio'), hidden: !state().app?.canQuit, run: () => void quit() },
 ];
-export const commands = () => ALL().filter((c) => !c.needsProject || state().workspace).map((c) => ({ ...c, keys: mac ? c.keys?.replace('Ctrl', '⌘') : c.keys }));
+export const commands = () => ALL().filter((c) => !c.hidden).filter((c) => !c.needsProject || state().workspace).map((c) => ({ ...c, keys: mac ? c.keys?.replace('Ctrl', '⌘') : c.keys }));
 export const keysOf = (id: string) => commands().find((c) => c.id === id)?.keys ?? '';
 
+export const quit = () => attempt(async () => {
+  if (!(await saveAll())) return;
+  await post('/quit');
+  set({ dialog: null, problem: t('It has stopped, and so have its terminals and commands. You can close this page.') });
+});
 export function setTheme(theme: 'dark' | 'light') { set({ theme }); remember('theme', theme); }
 
 /** Listens before the editor does, so a shortcut works wherever the keyboard is. */

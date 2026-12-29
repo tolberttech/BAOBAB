@@ -63,6 +63,8 @@ Long conversations are shortened when they outgrow the size set for the provider
 
 Commands run through `apps/server/src/sandbox.ts`. At start it runs a trial command, so "on" means that it worked, not that a program was found. If a project cannot be boxed in, the policy knows before it asks, and the person sees "No sandbox". A sandboxed command never falls back to running without one.
 
+`apps/server/src/desktop.ts` starts the same server from an icon. It gives the browser a code that works once instead of the token, because other programs can see the address a browser is opened with. `scripts/package.mjs` makes the installers. There is no Electron: it would add a second browser to every download.
+
 ## Adding things
 
 **An AI service that speaks OpenAI's format:** add an entry to `ai/presets.ts`. **Another format:** write an adapter with `complete` and `models` (see `ai/types.ts`), and test it against a stand-in server like those in `apps/server/test`.

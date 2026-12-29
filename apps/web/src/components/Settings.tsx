@@ -2,7 +2,7 @@ import type { ProviderConfig } from '@baobab/protocol';
 import { Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, get, post } from '../lib/api.ts';
-import { setTheme } from '../lib/commands.ts';
+import { quit, setTheme } from '../lib/commands.ts';
 import { LOCALES, locale, setLocale, t } from '../lib/i18n.ts';
 import { attempt, openDialog, remember, set, toast, useStudio } from '../lib/store.ts';
 import { loadApp } from '../lib/workspace.ts';
@@ -40,6 +40,7 @@ function General() {
           : t('Off, because this system refused to start it. The security guide says what to do. Until then, commands run with your permissions, after you allow them.')}</p>
         {box.detail && <pre>{box.detail}</pre>}
       </section>
+      {app!.canQuit && <section className="stack"><p>{t('Closing this page leaves Baobab Studio running, so that long work can finish.')}</p><div className="row"><button type="button" onClick={() => void quit()}>{t('Quit Baobab Studio')}</button></div></section>}
     </div>
   );
 }

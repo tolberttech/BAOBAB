@@ -3,7 +3,7 @@ import '@fontsource-variable/jetbrains-mono';
 import './styles.css';
 import { createRoot } from 'react-dom/client';
 import { App, SafetyNet } from './App.tsx';
-import { ApiError } from './lib/api.ts';
+import { ApiError, signIn } from './lib/api.ts';
 import { listenForShortcuts } from './lib/commands.ts';
 import { t } from './lib/i18n.ts';
 import { startGrandpa } from './lib/grandpa.ts';
@@ -23,6 +23,7 @@ addEventListener('hashchange', () => location.reload());
 
 async function start() {
   try {
+    await signIn();
     await loadApp();
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) set({ signedOut: true }); else set({ problem: error instanceof Error ? error.message : String(error) });

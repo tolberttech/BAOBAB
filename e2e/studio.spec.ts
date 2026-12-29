@@ -144,3 +144,17 @@ test('settings: theme and language are kept, and the interface speaks French and
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(page.getByRole('heading', { name: 'Projets récents' })).toBeVisible();
 });
+
+test('started from an icon: the link signs in once, and it can be quit', async ({ page, studio }) => {
+  const { code } = await studio.ok('POST', '/api/sign-in-code');
+  await page.route('**/api/state', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, json: { ...await r.json(), canQuit: true } }); });
+  await page.goto(`${studio.url}/#code=${code}`);
+  await expect(page.getByRole('heading', { name: 'Recent projects' })).toBeVisible();
+  expect(page.url()).not.toContain('code');
+  let asked = 0;
+  await page.route('**/api/quit', async (route) => { asked += 1; await route.fulfill({ json: { ok: true } }); });
+  await page.keyboard.press('ControlOrMeta+,');
+  await page.getByRole('button', { name: 'Quit Baobab Studio' }).click();
+  await expect(page.getByRole('heading', { name: 'Baobab Studio is not running' })).toBeVisible();
+  expect(asked).toBe(1);
+});

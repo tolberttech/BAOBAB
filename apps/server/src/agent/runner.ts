@@ -161,7 +161,7 @@ export class AgentRunner {
       else if (failure instanceof StepLimit) status = 'step-limit';
       else {
         status = failure instanceof UserError && failure.code === 'token_limit' ? 'token-limit' : 'error';
-        error = failure instanceof UserError ? failure.message : 'Something went wrong inside Baobab Studio. The details are in the terminal where it was started.';
+        error = failure instanceof UserError ? failure.message : 'Something went wrong inside Baobab Studio. The details are in the terminal where it was started, or in baobab.log in its data folder.';
         if (!(failure instanceof UserError)) console.error('[agent]', failure);
       }
     }

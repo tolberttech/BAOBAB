@@ -1,0 +1,66 @@
+name: Installers
+# Makes the installers, installs each one, and uses it. Files are kept with the run; nothing is published.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+    paths: ['packaging/**', 'scripts/package.mjs', 'scripts/try-installed.mjs', 'apps/server/src/desktop.ts', 'apps/server/package.json', '.github/workflows/installers.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  make:
+    strategy:
+      fail-fast: false
+      matrix:
+        # An old Ubuntu, so that what works there works on newer ones.
+        os: [ubuntu-22.04, windows-2025, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/package.mjs
+      - name: Also for Apple silicon
+        if: runner.os == 'macOS'
+        run: node scripts/package.mjs --arch arm64
+      - name: Install and use it (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ./installers/*.deb
+          node scripts/try-installed.mjs /usr/bin/baobab-studio
+          mkdir "$RUNNER_TEMP/plain" && tar -xf installers/*.tar.xz -C "$RUNNER_TEMP/plain"
+          node scripts/try-installed.mjs "$RUNNER_TEMP/plain/baobab-studio/baobab-studio"
+          sudo apt-get remove -yq baobab-studio && test ! -e /opt/baobab-studio
+      - name: Install and use it (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -quiet -mountpoint "$RUNNER_TEMP/disk" installers/*-macos-x64.dmg
+          cp -R "$RUNNER_TEMP/disk/Baobab Studio.app" /Applications/ && hdiutil detach -quiet "$RUNNER_TEMP/disk"
+          codesign --verify --strict "/Applications/Baobab Studio.app"
+          node scripts/try-installed.mjs "/Applications/Baobab Studio.app/Contents/MacOS/baobab-studio" open "{ENV}" "/Applications/Baobab Studio.app"
+      - name: Install and use it (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = (Get-Item installers/*.exe).FullName
+          $app = "$env:LOCALAPPDATA\Programs\Baobab Studio"
+          foreach ($i in 1, 2) { # the second time is an update
+            $p = Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+            if ($p.ExitCode) { throw "Setup ended with $($p.ExitCode)" }
+          }
+          node scripts/try-installed.mjs "$app\Baobab Studio.exe"
+          if ($LASTEXITCODE) { exit 1 }
+          Start-Process "$app\unins000.exe" '/VERYSILENT' -Wait
+          Start-Sleep 3
+          if (Test-Path "$app\node") { throw 'The uninstaller left files behind.' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.os }}
+          path: installers/*
+          compression-level: 0

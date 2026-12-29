@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { codeOf } from '../errors.ts';
 import type { Files } from '../workspace/files.ts';
 import { walkFiles, type IgnoreRules } from '../workspace/walk.ts';
 
@@ -26,8 +27,14 @@ export class Snapshots {
   private readonly dir: string;
   private readonly limits: typeof LIMITS;
   private readonly projects = new Map<string, Kept>();
-  constructor(dir: string, limits: Partial<typeof LIMITS> = {}) { this.dir = dir; this.limits = { ...LIMITS, ...limits }; }
+  constructor(dir: string, limits: Partial<typeof LIMITS> = {}) { this.dir = path.join(dir, String(process.pid)); this.limits = { ...LIMITS, ...limits }; }
 
+  /** Deletes what a program that was cut off left behind. One that is still running keeps its copies. */
+  static async clean(dir: string) {
+    for (const name of await fs.readdir(dir).catch(() => [])) {
+      try { process.kill(Number(name), 0); } catch (error) { if (codeOf(error) !== 'EPERM') await fs.rm(path.join(dir, name), { recursive: true, force: true }); }
+    }
+  }
   /** Copies are only useful while the program runs: what a command changed is kept in the database. */
   async clear() { this.projects.clear(); await fs.rm(this.dir, { recursive: true, force: true }); }
 

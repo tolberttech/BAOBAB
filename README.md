@@ -22,6 +22,8 @@ Cloud hosting, accounts, payments, extensions and community features are **not b
 
 ## Install
 
+Installers for Windows, macOS and Linux need nothing else on the computer. None is published yet: [how to make and use them](docs/DEPLOYMENT.md#installers). Or run it from the source:
+
 You need [Node.js](https://nodejs.org) 22.18 or newer, and Git. On Linux, also install [bubblewrap](docs/SECURITY.md#the-sandbox) so that Grandpa's commands run in a sandbox.
 
 ```sh

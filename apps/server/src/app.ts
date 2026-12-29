@@ -18,6 +18,7 @@ import { Preview, isLocalHost } from './preview.ts';
 import { connectLanguageServer, languageSupport } from './lsp.ts';
 import { Realtime, signIn } from './realtime.ts';
 import { Sandbox } from './sandbox.ts';
+import { Codes, proofOf } from './sign-in.ts';
 import { Secrets } from './secrets.ts';
 import { Tasks, detectTasks } from './tasks.ts';
 import { TEMPLATES } from './templates.ts';
@@ -72,8 +73,8 @@ export async function createApp(config: Config) {
   const terminals = new Terminals((id, data, end) => live.send({ type: 'terminal-data', id, data, end }), (id, code) => live.send({ type: 'terminal-exit', id, code }));
   const tasks = new Tasks((workspaceId, run, chunk) => live.send({ type: 'task', workspaceId, run, ...(chunk ? { chunk } : {}) }));
   const sandbox = await Sandbox.start({ dataDir: config.dataDir, folders: config.sandboxFolders, off: !config.sandbox });
-  const snapshots = new Snapshots(joinPath(config.dataDir, 'snapshots'));
-  await snapshots.clear(); // left over when the program was cut off
+  const copies = joinPath(config.dataDir, 'snapshots'), snapshots = new Snapshots(copies);
+  await Snapshots.clean(copies);
   const agent = new AgentRunner(db, providers, audit, sandbox, snapshots, (conversationId, event) => live.send({ type: 'agent', conversationId, event }));
   const preview = new Preview(config.host, config.previewPort, config.allowedHosts);
 
@@ -83,6 +84,7 @@ export async function createApp(config: Config) {
   // ---- Who may talk to this server ----------------------------------------------------------------------------------
   const expected = crypto.createHash('sha256').update(config.token).digest();
   const isToken = (token: string) => crypto.timingSafeEqual(crypto.createHash('sha256').update(token).digest(), expected);
+  const codes = new Codes();
   const failures = new Map<string, { count: number; since: number }>();
 
   const policy = csp(config.allowedHosts);
@@ -92,12 +94,14 @@ export async function createApp(config: Config) {
     const { origin } = req.headers;
     if (origin && ![`http://${req.headers.host}`, `https://${req.headers.host}`, ...config.devOrigins].includes(origin)) throw new UserError('Requests from other websites are refused.', 403, 'origin');
     if (!req.url.startsWith('/api/') || SOCKET.test(req.url)) return; // sockets sign in with their first message
+    if (req.url.startsWith('/api/hello?')) return;
     const now = Date.now(), failed = failures.get(req.ip);
     if (failed && now - failed.since < 60_000 && failed.count >= 20) throw new UserError('Too many failed sign-ins. Wait a minute.', 429, 'rate_limited');
-    if (!isToken(/^Bearer (\S+)$/.exec(req.headers.authorization ?? '')?.[1] ?? '')) {
-      failures.set(req.ip, failed && now - failed.since < 60_000 ? { ...failed, count: failed.count + 1 } : { count: 1, since: now });
-      throw new UserError('Open Baobab Studio with the link shown in the terminal where it was started.', 401, 'unauthorized');
-    }
+    if (req.method === 'POST' && req.url === '/api/sign-in') {
+      if (codes.use((req.headers['x-code'] ?? '').toString())) return;
+    } else if (isToken(/^Bearer (\S+)$/.exec(req.headers.authorization ?? '')?.[1] ?? '')) return;
+    failures.set(req.ip, failed && now - failed.since < 60_000 ? { ...failed, count: failed.count + 1 } : { count: 1, since: now });
+    throw new UserError('This browser is not signed in. Open Baobab Studio from your applications, or with the link shown in the terminal where it was started.', 401, 'unauthorized');
   });
 
   app.setErrorHandler((error, _req, reply) => {
@@ -105,7 +109,7 @@ export async function createApp(config: Config) {
     if (error instanceof z.ZodError) return reply.status(400).send({ error: { message: error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '), code: 'invalid' } });
     const status = (error as { statusCode?: number }).statusCode ?? 500;
     if (status >= 500) console.error('[server]', error);
-    return reply.status(status).send({ error: { message: status >= 500 ? 'Something went wrong inside Baobab Studio. The details are in the terminal where it was started.' : (error as Error).message, code: 'server' } });
+    return reply.status(status).send({ error: { message: status >= 500 ? 'Something went wrong inside Baobab Studio. The details are in the terminal where it was started, or in baobab.log in its data folder.' : (error as Error).message, code: 'server' } });
   });
 
   type Req = FastifyRequest<{ Params: Record<string, string>; Querystring: Record<string, string | undefined> }>;
@@ -116,11 +120,21 @@ export async function createApp(config: Config) {
   const none = z.unknown();
   const W = '/api/workspaces/:id';
 
+  // ---- Starting from an icon ----------------------------------------------------------------------------------------
+  // Proves that this is the server that holds the token, so that a starter does not send it to another program on the port.
+  get('/api/hello', (req) => ({ proof: proofOf(config.token, req.query.nonce ?? '') }));
+  post('/api/sign-in-code', none, () => ({ code: codes.make() }));
+  post('/api/sign-in', none, () => ({ token: config.token })); // the code was checked above
+  post('/api/quit', none, () => {
+    if (!config.quit) throw new UserError('Stop it in the terminal where it was started, with Ctrl+C.', 409, 'terminal');
+    setTimeout(config.quit, 200); // after the answer has left
+  });
+
   // ---- Projects -----------------------------------------------------------------------------------------------------
   get('/api/state', async () => ({
     workspaces: await workspaces.list(), projectsDir: config.projectsDir, github: github.connected,
     templates: TEMPLATES.map(({ id, label, description }) => ({ id, label, description })),
-    presets: PRESETS.map(({ limits: _l, extraBody: _e, ...p }) => p), providers: providers.list(), ai: providers.ai, sandbox: sandbox.status,
+    presets: PRESETS.map(({ limits: _l, extraBody: _e, ...p }) => p), providers: providers.list(), ai: providers.ai, sandbox: sandbox.status, canQuit: Boolean(config.quit),
   }));
   get('/api/folders', (req) => workspaces.browse(req.query.path));
   post('/api/workspaces/open', S.open, (_req, b) => workspaces.open(b.path));

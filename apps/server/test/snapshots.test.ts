@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -29,7 +29,7 @@ test('snapshots find what was changed, made and deleted, and only that', async (
   assert.deepEqual((await s.during(async () => {})).found, {}, 'the next one starts from here');
   assert.deepEqual((await s.during(async () => { await s.put('a.txt', 'z'); })).found, { 'a.txt': 'A' });
   await s.during(async () => {});
-  assert.equal((await fs.readdir(s.copies)).length, 5, 'old copies are removed');
+  assert.equal((await fs.readdir(path.join(s.copies, String(process.pid)))).length, 5, 'old copies are removed');
 });
 
 test('snapshots are not fooled by dates, or by a changed .gitignore', async (t) => {
@@ -54,6 +54,13 @@ test('snapshots say so when they cannot cover everything', async (t) => {
   assert.deepEqual([changed.found, changed.missed], [{}, true]);
   const many = await setup(t, { a: '', b: '', c: '' }, { files: 2 });
   assert.equal(await many.snapshots.take(many.root), null);
+});
+
+test('copies left by a program that is gone are deleted, and those of a running one are not', async (t) => {
+  const dir = await tempDir(t), gone = spawnSync(process.execPath, ['-e', '']).pid;
+  for (const pid of [gone, process.pid]) await fs.mkdir(path.join(dir, String(pid)));
+  await Snapshots.clean(dir);
+  assert.deepEqual(await fs.readdir(dir), [String(process.pid)]);
 });
 
 test('two snapshots at once keep the copies each needs', async (t) => {
