@@ -7,7 +7,6 @@
 - One-click deployment
 - A step-by-step debugger with breakpoints. Grandpa can debug by running commands and reading output.
 - GitHub issues and pull requests; other Git services in the import window (a full `https://` address of a public repository may work)
-- Installers: Node.js must be installed first
 
 ## Not tested against the real thing
 
