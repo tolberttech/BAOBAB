@@ -3,6 +3,7 @@ name: Installers
 on:
   workflow_dispatch:
   push:
+    branches: ['**']
     tags: ['v*']
     paths: ['packaging/**', 'scripts/package.mjs', 'scripts/try-installed.mjs', 'apps/server/src/desktop.ts', 'apps/server/package.json', '.github/workflows/installers.yml']
 permissions:
