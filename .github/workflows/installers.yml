@@ -58,10 +58,26 @@ jobs:
           node scripts/try-installed.mjs "$app\Baobab Studio.exe"
           if ($LASTEXITCODE) { exit 1 }
           Start-Process "$app\unins000.exe" '/VERYSILENT' -Wait
-          Start-Sleep 3
-          if (Test-Path "$app\node") { throw 'The uninstaller left files behind.' }
+          # It goes on in the background after the first process has ended.
+          for ($i = 0; $i -lt 60 -and (Test-Path $app); $i++) { Start-Sleep 1 }
+          "Gone after $i seconds"
+          if (Test-Path $app) { Get-ChildItem $app -Recurse -File | Select-Object -First 30 -ExpandProperty FullName; Get-Process node -ErrorAction Ignore | Select-Object Id, Path; throw 'The uninstaller left files behind.' }
       - uses: actions/upload-artifact@v4
         with:
           name: installers-${{ matrix.os }}
           path: installers/*
           compression-level: 0
+  apple-silicon:
+    needs: make
+    if: ${{ !cancelled() }}
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: { name: installers-macos-15-intel, path: installers }
+      - run: |
+          hdiutil attach -quiet -mountpoint "$RUNNER_TEMP/disk" installers/*-macos-arm64.dmg
+          cp -R "$RUNNER_TEMP/disk/Baobab Studio.app" /Applications/ && hdiutil detach -quiet "$RUNNER_TEMP/disk"
+          codesign --verify --strict "/Applications/Baobab Studio.app"
+          node scripts/try-installed.mjs "/Applications/Baobab Studio.app/Contents/MacOS/baobab-studio" open "{ENV}" "/Applications/Baobab Studio.app"
